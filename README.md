@@ -1,5 +1,7 @@
 # KSnake
 
+[![License](https://img.shields.io/github/license/KusokMedi/KSnake)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-pink)](https://github.com/sponsors/KusokMedi) [![Patreon](https://img.shields.io/badge/Patreon-kusokmedi-orange)](https://www.patreon.com/kusokmedi)
+
 Classic Snake game for desktop written in C++17 with SDL2 and SDL2_ttf.
 
 Download the game in [Releases](https://github.com/KusokMedi/KSnake/releases).
@@ -194,3 +196,10 @@ needed to build and modify them is available here.
 Bundled third-party components keep their own licenses: SDL2 and SDL2_ttf (zlib license),
 nlohmann/json (`third_party/nlohmann/json.hpp`, MIT) and the JetBrains Mono font
 (`assets/font.ttf`, SIL Open Font License 1.1).
+
+## Support
+
+If you find this project useful, consider supporting:
+
+- GitHub Sponsors: https://github.com/sponsors/KusokMedi
+- Patreon: https://www.patreon.com/kusokmedi
