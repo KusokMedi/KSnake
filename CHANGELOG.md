@@ -17,10 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
   pitch variation toggle and range 0–15%, fullscreen-on-start, VSync, and SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
-  must stay enabled); Data tab shows stored game data and can delete score/settings data
-  with confirmation (deleting settings resets them and returns to menu).
-  Changes apply immediately, preview the click sound (replacing the previous
-  preview, 25 ms cooldown), and autosave to `settings.json`.
+  must stay enabled); Data tab can show stored game data in a separate view and delete
+  score/settings/all data with confirmation (deleting settings/all resets settings and
+  returns to menu). Changes apply immediately, preview the click sound (replacing the
+  previous preview, 25 ms cooldown), and autosave to `settings.json`.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file
   Windows executable.

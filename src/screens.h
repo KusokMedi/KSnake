@@ -49,10 +49,11 @@ constexpr int SETTING_FULLSCREEN = 7;
 constexpr int SETTING_DATA_SHOW = 8;
 constexpr int SETTING_DATA_DELETE_SCORES = 9;
 constexpr int SETTING_DATA_DELETE_SETTINGS = 10;
-constexpr int SETTING_DATA_CONFIRM_YES = 11;
-constexpr int SETTING_DATA_CONFIRM_NO = 12;
-constexpr int SETTING_BACK = 13;
-constexpr int SETTING_COUNT = 14;
+constexpr int SETTING_DATA_DELETE_ALL = 11;
+constexpr int SETTING_DATA_CONFIRM_YES = 12;
+constexpr int SETTING_DATA_CONFIRM_NO = 13;
+constexpr int SETTING_BACK = 14;
+constexpr int SETTING_COUNT = 15;
 
 struct MenuItem {
     const char* label;

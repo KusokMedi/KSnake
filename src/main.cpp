@@ -1001,6 +1001,10 @@ int run(int argc, char* argv[]) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 2;
                         audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_DELETE_ALL) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 3;
+                        audio.play(SoundId::Click);
                     } else if (item == SETTING_DATA_CONFIRM_NO) {
                         screen_state.settings_confirm_action = 0;
                         audio.play(SoundId::Click);
@@ -1020,6 +1024,18 @@ int run(int argc, char* argv[]) {
                             apply_settings_to_audio();
                             apply_vsync_setting();
                             log_event("DATA deleted settings -> defaults");
+                            screen_to_menu();
+                        } else if (action == 3) {
+                            remove_file(scores_path);
+                            remove_file(scores_path + ".lock");
+                            remove_file(settings_path);
+                            remove_file(pref_dir + "update_check.txt");
+                            best_score = 0;
+                            pending_best = 0;
+                            settings = default_settings();
+                            apply_settings_to_audio();
+                            apply_vsync_setting();
+                            log_event("DATA deleted all -> defaults");
                             screen_to_menu();
                         }
                     } else if (item >= 0 && item < SETTING_COUNT) {

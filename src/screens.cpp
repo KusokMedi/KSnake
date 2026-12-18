@@ -582,6 +582,61 @@ void draw_updates(Ui& ui, ScreenState& st, const UpdateChecker& updates,
 
 void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const Settings& s = f.settings ? *f.settings : default_settings();
+    if (st.settings_data_popup) {
+        ui.draw_dim(150);
+        const int cx = ui.lay_w() / 2;
+        const int cy = ui.lay_h() / 2;
+        const int win_w = ui.lay_w();
+        const int win_h = ui.lay_h();
+        auto file_info = [&](const std::string& path) -> std::string {
+            std::FILE* fp = std::fopen(path.c_str(), "rb");
+            if (!fp) return "missing";
+            std::fseek(fp, 0, SEEK_END);
+            const long sz = std::ftell(fp);
+            std::fclose(fp);
+            return "exists, " + std::to_string(sz < 0 ? 0 : sz) + " B";
+        };
+        const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
+        const std::string scores_p = f.scores_path ? *f.scores_path : (pref + "scores.json");
+        const std::string settings_p = f.settings_path ? *f.settings_path : (pref + "settings.json");
+        const std::string update_p = pref + "update_check.txt";
+        auto ellipsize = [&](std::string str, size_t maxc) -> std::string {
+            if (str.size() <= maxc) return str;
+            if (maxc <= 3) return str.substr(str.size() - maxc);
+            return "..." + str.substr(str.size() - (maxc - 3));
+        };
+        const std::string lines[6] = {
+            "Stored data (debug)",
+            "Dir: " + ellipsize(pref, 56),
+            "scores.json: " + file_info(scores_p),
+            "settings.json: " + file_info(settings_p),
+            "update_check.txt: " + file_info(update_p),
+            "Best score (memory): " + std::to_string(f.best_score),
+        };
+
+        int title_w = 0, title_h = 0;
+        text_size(ui.gameover(), "Stored data", title_w, title_h);
+        int lh = 0, lw2 = 0;
+        text_size(ui.small(), "Ag", lw2, lh);
+        const int pad2 = ui.px(24);
+        const int gap2 = ui.px(10);
+        int boxw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
+        int boxh = pad2 * 2 + title_h + ui.px(16) + 5 * lh + 4 * gap2;
+        int bx = cx - boxw / 2;
+        int by = cy - boxh / 2;
+        ui.fill_rect(bx, by, boxw, boxh, 26, 26, 26);
+        ui.stroke_rect(bx, by, boxw, boxh, 70, 70, 70);
+        int ty = by + pad2;
+        ui.render_text(ui.gameover(), "Stored data", cx, ty + title_h / 2, 255, 255, 255);
+        ty += title_h + ui.px(16) + lh / 2;
+        for (int i = 1; i < 6; ++i) {
+            int tw2 = 0, th2 = 0;
+            text_size(ui.small(), lines[i].c_str(), tw2, th2);
+            ui.render_text(ui.small(), lines[i].c_str(), bx + pad2 + tw2 / 2, ty, 210, 210, 210);
+            ty += lh + gap2;
+        }
+        return;
+    }
     ui.draw_dim(150);
     const int cx = ui.lay_w() / 2;
     const int cy = ui.lay_h() / 2;
@@ -705,10 +760,14 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             draw_action(SETTING_DATA_DELETE_SCORES, "Delete score data", by, true);
             by += row_h + row_gap;
             draw_action(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", by, true);
+            by += row_h + row_gap;
+            draw_action(SETTING_DATA_DELETE_ALL, "Delete all data", by, true);
         } else {
-            const char* msg = (st.settings_confirm_action == 1)
-                                  ? "Delete score data? This cannot be undone."
-                                  : "Delete settings data and return to menu?";
+            const char* msg = "Delete score data? This cannot be undone.";
+            if (st.settings_confirm_action == 2)
+                msg = "Delete settings data and return to menu?";
+            else if (st.settings_confirm_action == 3)
+                msg = "Delete ALL data and return to menu?";
             ui.render_text(ui.small(), msg, row_x + row_w / 2, by + row_h / 2, 255, 200, 120);
             by += row_h;
             const int bw2 = (row_w - ui.px(12)) / 2;
@@ -893,58 +952,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         ui.fill_rect(tx, ty, boxw, boxh, 18, 18, 18);
         ui.stroke_rect(tx, ty, boxw, boxh, 120, 120, 120);
         ui.render_text(ui.small(), tooltip, tx + boxw / 2, ty + boxh / 2, 235, 235, 235);
-    }
-
-    if (st.settings_data_popup) {
-        ui.draw_dim(170);
-        auto file_info = [&](const std::string& path) -> std::string {
-            std::FILE* fp = std::fopen(path.c_str(), "rb");
-            if (!fp) return "missing";
-            std::fseek(fp, 0, SEEK_END);
-            const long sz = std::ftell(fp);
-            std::fclose(fp);
-            return "exists, " + std::to_string(sz < 0 ? 0 : sz) + " B";
-        };
-        const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
-        const std::string scores_p = f.scores_path ? *f.scores_path : (pref + "scores.json");
-        const std::string settings_p = f.settings_path ? *f.settings_path : (pref + "settings.json");
-        const std::string update_p = pref + "update_check.txt";
-        auto ellipsize = [&](std::string str, size_t maxc) -> std::string {
-            if (str.size() <= maxc) return str;
-            if (maxc <= 3) return str.substr(str.size() - maxc);
-            return "..." + str.substr(str.size() - (maxc - 3));
-        };
-
-        const std::string lines[6] = {
-            "Stored data (debug)",
-            "Dir: " + ellipsize(pref, 56),
-            "scores.json: " + file_info(scores_p),
-            "settings.json: " + file_info(settings_p),
-            "update_check.txt: " + file_info(update_p),
-            "Best score (memory): " + std::to_string(f.best_score),
-        };
-
-        int lh = 0, lw2 = 0;
-        text_size(ui.small(), "Ag", lw2, lh);
-        const int pad2 = ui.px(20);
-        const int gap2 = ui.px(8);
-        int boxw = ui.px(520);
-        int maxw = win_w - ui.px(20);
-        if (boxw > maxw) boxw = maxw;
-        int boxh = pad2 * 2 + 6 * lh + 5 * gap2;
-        int bx = (win_w - boxw) / 2;
-        int by = (win_h - boxh) / 2;
-        ui.fill_rect(bx, by, boxw, boxh, 24, 24, 24);
-        ui.stroke_rect(bx, by, boxw, boxh, 90, 90, 90);
-        int ty = by + pad2 + lh / 2;
-        for (int i = 0; i < 6; ++i) {
-            const uint8_t c = (i == 0) ? 255 : 200;
-            int tw2 = 0, th2 = 0;
-            text_size(ui.small(), lines[i].c_str(), tw2, th2);
-            ui.render_text(ui.small(), lines[i].c_str(), bx + pad2 + tw2 / 2, ty, c, c,
-                           i == 0 ? 255 : c);
-            ty += lh + gap2;
-        }
     }
 }
 
