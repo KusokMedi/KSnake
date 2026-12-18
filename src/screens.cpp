@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <vector>
 
 #include "settings.h"
@@ -588,52 +589,90 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int cy = ui.lay_h() / 2;
         const int win_w = ui.lay_w();
         const int win_h = ui.lay_h();
-        auto file_info = [&](const std::string& path) -> std::string {
-            std::FILE* fp = std::fopen(path.c_str(), "rb");
-            if (!fp) return "missing";
-            std::fseek(fp, 0, SEEK_END);
-            const long sz = std::ftell(fp);
-            std::fclose(fp);
-            return "exists, " + std::to_string(sz < 0 ? 0 : sz) + " B";
-        };
         const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
-        const std::string scores_p = f.scores_path ? *f.scores_path : (pref + "scores.json");
-        const std::string settings_p = f.settings_path ? *f.settings_path : (pref + "settings.json");
-        const std::string update_p = pref + "update_check.txt";
+
         auto ellipsize = [&](std::string str, size_t maxc) -> std::string {
             if (str.size() <= maxc) return str;
             if (maxc <= 3) return str.substr(str.size() - maxc);
             return "..." + str.substr(str.size() - (maxc - 3));
         };
-        const std::string lines[6] = {
-            "Stored data (debug)",
-            "Dir: " + ellipsize(pref, 56),
-            "scores.json: " + file_info(scores_p),
-            "settings.json: " + file_info(settings_p),
-            "update_check.txt: " + file_info(update_p),
-            "Best score (memory): " + std::to_string(f.best_score),
+        auto flat = [&](std::string s) -> std::string {
+            for (char& c : s) {
+                if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            }
+            return s;
         };
+        auto read_file = [&](const std::string& path) -> std::string {
+            std::string out;
+            if (!read_text_file(path, out)) return "<missing/unreadable>";
+            if (out.size() > 220) out = out.substr(0, 220) + "...";
+            return flat(out);
+        };
+
+        std::vector<std::string> lines;
+        lines.push_back("Stored data (debug)");
+        lines.push_back("Pref dir: " + pref);
+
+        std::vector<std::string> files;
+        std::error_code ec;
+        if (!pref.empty() && std::filesystem::exists(pref, ec)) {
+            for (const auto& e : std::filesystem::directory_iterator(pref, ec)) {
+                if (ec) break;
+                std::error_code ec2;
+                if (e.is_regular_file(ec2)) files.push_back(e.path().filename().string());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        lines.push_back("Files in pref dir: " + std::to_string(files.size()));
+        if (files.empty()) {
+            lines.push_back("(none)");
+        } else {
+            for (const std::string& name : files) {
+                const std::string path = pref + name;
+                std::error_code ec2;
+                const auto sz = std::filesystem::file_size(path, ec2);
+                const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
+                lines.push_back("- " + name + " (" + std::to_string(b) + " B)");
+                lines.push_back("  " + ellipsize(read_file(path), 92));
+            }
+        }
+
+        // Ожидаемые пути/данные игры.
+        lines.push_back("scores_path: " + ellipsize(f.scores_path ? *f.scores_path : std::string(), 72));
+        lines.push_back("settings_path: " + ellipsize(f.settings_path ? *f.settings_path : std::string(), 72));
+        lines.push_back("Best score (memory): " + std::to_string(f.best_score));
 
         int title_w = 0, title_h = 0;
         text_size(ui.gameover(), "Stored data", title_w, title_h);
         int lh = 0, lw2 = 0;
         text_size(ui.small(), "Ag", lw2, lh);
-        const int pad2 = ui.px(24);
-        const int gap2 = ui.px(10);
-        int boxw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
-        int boxh = pad2 * 2 + title_h + ui.px(16) + 5 * lh + 4 * gap2;
+        const int pad2 = ui.px(18);
+        const int gap2 = ui.px(4);
+        int boxw = std::max(1, std::min(ui.px(760), win_w - ui.px(12)));
+        const int max_lines = std::max(6, (win_h - ui.px(12) - pad2 * 2 - title_h - ui.px(10)) / std::max(1, lh + gap2));
+        const int shown = std::min(static_cast<int>(lines.size()), max_lines);
+        int boxh = pad2 * 2 + title_h + ui.px(10) + shown * (lh + gap2);
+        if (boxh > win_h - ui.px(12)) boxh = win_h - ui.px(12);
         int bx = cx - boxw / 2;
         int by = cy - boxh / 2;
         ui.fill_rect(bx, by, boxw, boxh, 26, 26, 26);
         ui.stroke_rect(bx, by, boxw, boxh, 70, 70, 70);
         int ty = by + pad2;
         ui.render_text(ui.gameover(), "Stored data", cx, ty + title_h / 2, 255, 255, 255);
-        ty += title_h + ui.px(16) + lh / 2;
-        for (int i = 1; i < 6; ++i) {
+        ty += title_h + ui.px(10);
+        for (int i = 1; i < shown && i < static_cast<int>(lines.size()); ++i) {
             int tw2 = 0, th2 = 0;
             text_size(ui.small(), lines[i].c_str(), tw2, th2);
-            ui.render_text(ui.small(), lines[i].c_str(), bx + pad2 + tw2 / 2, ty, 210, 210, 210);
+            const uint8_t c = (i == 1 || i == 2) ? 225 : 200;
+            ui.render_text(ui.small(), lines[i].c_str(), bx + pad2 + tw2 / 2, ty + lh / 2, c, c, c);
             ty += lh + gap2;
+        }
+        if (static_cast<int>(lines.size()) > shown) {
+            const std::string more = "... (" + std::to_string(lines.size() - shown) + " more lines)";
+            int tw2 = 0, th2 = 0;
+            text_size(ui.small(), more.c_str(), tw2, th2);
+            ui.render_text(ui.small(), more.c_str(), bx + pad2 + tw2 / 2,
+                           by + boxh - pad2 - lh / 2, 160, 160, 160);
         }
         return;
     }
