@@ -57,7 +57,7 @@ int main() {
     for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
         audio.play(static_cast<SoundId>(i));
     }
-    for (int i = 0; i < 20; ++i) audio.play(SoundId::Hover);
+    for (int i = 0; i < 80; ++i) audio.play(SoundId::Hover);
     audio.play(SoundId::Click);
     SDL_Delay(120);
     check(audio.available(), "audio still available after mixing playback");
