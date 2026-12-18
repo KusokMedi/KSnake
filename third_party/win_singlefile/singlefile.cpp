@@ -29,8 +29,8 @@ const int RC_FONT = 104;
 const int RC_VERSION = 105;
 const int RC_SOUND_FIRST = 106;
 const wchar_t* const kSoundFiles[] = {
-    L"eat.wav",     L"gameover.wav", L"win.wav",      L"menu_move.wav", L"menu_select.wav",
-    L"start.wav",   L"pause.wav",    L"resume.wav",   L"restart.wav",   L"new_record.wav",
+    L"hover.wav",
+    L"click.wav",
 };
 const int RC_SOUND_COUNT = static_cast<int>(sizeof(kSoundFiles) / sizeof(kSoundFiles[0]));
 

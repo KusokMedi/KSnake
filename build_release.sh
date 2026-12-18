@@ -262,16 +262,8 @@ cat > "$WIN_DIR/KSnake.rc" <<'EOF'
 103 RCDATA "SDL2_ttf.dll"
 104 RCDATA "assets/font.ttf"
 105 RCDATA "VERSION"
-106 RCDATA "assets/sounds/eat.wav"
-107 RCDATA "assets/sounds/gameover.wav"
-108 RCDATA "assets/sounds/win.wav"
-109 RCDATA "assets/sounds/menu_move.wav"
-110 RCDATA "assets/sounds/menu_select.wav"
-111 RCDATA "assets/sounds/start.wav"
-112 RCDATA "assets/sounds/pause.wav"
-113 RCDATA "assets/sounds/resume.wav"
-114 RCDATA "assets/sounds/restart.wav"
-115 RCDATA "assets/sounds/new_record.wav"
+106 RCDATA "assets/sounds/hover.wav"
+107 RCDATA "assets/sounds/click.wav"
 EOF
 # windres ищет файлы из .rc сначала относительно текущего каталога; запуск
 # из staging-каталога гарантирует, что VERSION и звуки берутся из собранного

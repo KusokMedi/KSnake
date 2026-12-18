@@ -36,7 +36,7 @@ grep '^END ' /tmp/snake.log
 ```
 
 Expected output includes `END score=0 screen=0` and the optional audio line
-`AUDIO device freq=44100 channels=1 sounds=10/10` (or `AUDIO unavailable: ...` on a
+`AUDIO device freq=44100 channels=1 sounds=2/2` (or `AUDIO unavailable: ...` on a
 machine without an audio device — the game still starts and exits cleanly). `timeout`
 stops the window-less main loop, so the command returns `124`; SDL's default signal
 handling makes the game exit cleanly and write the `END` line. The log also contains
@@ -87,7 +87,7 @@ Observed results with the current sources: `unit_game` 103/0, `unit_audio` 12/0,
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
   previous-position snapshot used for smooth rendering.
-- `unit_audio` opens the dummy SDL audio device, verifies all ten WAV effects from
+- `unit_audio` opens the dummy SDL audio device, verifies both WAV effects from
   `assets/sounds/` load with positive durations, mixes every sound and a voice-pool
   overflow burst, checks shutdown/reinit, and verifies graceful failure when sound files
   are absent (run it from the repository root).

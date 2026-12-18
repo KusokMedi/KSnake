@@ -9,18 +9,10 @@
 
 namespace ks {
 
-// Звуковые эффекты игры. Порядок совпадает с таблицей файлов в audio.cpp.
+// Звуковые эффекты интерфейса. Порядок совпадает с таблицей файлов в audio.cpp.
 enum class SoundId {
-    Eat,
-    GameOver,
-    Win,
-    MenuMove,
-    MenuSelect,
-    Start,
-    Pause,
-    Resume,
-    Restart,
-    NewRecord,
+    Hover,
+    Click,
     Count,
 };
 
@@ -47,15 +39,13 @@ public:
     int loaded_count() const { return loaded_count_; }
     uint32_t duration_ms(SoundId id) const;
 
-    // delay_ms задерживает старт, чтобы отдельный звук рекорда не наложился на
-    // джингл окончания партии.
-    void play(SoundId id, uint32_t delay_ms = 0);
+    void play(SoundId id);
 
 private:
     static constexpr int kMaxVoices = 12;
 
     struct Sound {
-        // Межкадровый PCM уже в формате открытого устройства.
+        // PCM уже в формате открытого устройства.
         std::vector<int16_t> pcm;
     };
 
@@ -63,7 +53,6 @@ private:
         bool active = false;
         const Sound* sound = nullptr;
         size_t frame = 0;
-        uint64_t start_frame = 0;
     };
 
     static void sdl_callback(void* userdata, Uint8* stream, int len);
@@ -74,7 +63,6 @@ private:
     SDL_AudioSpec have_{};
     Sound sounds_[static_cast<int>(SoundId::Count)];
     Voice voices_[kMaxVoices];
-    uint64_t played_frames_ = 0;
     int loaded_count_ = 0;
     bool audio_subsystem_ = false;
     LogFn log_;

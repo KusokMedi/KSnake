@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Sound effects for eating, Game Over, victory, menu navigation/selection, start,
-  pause/resume, restart and a new best score, mixed through SDL2 audio (no new
-  libraries); missing audio devices or files leave the game silent without failing.
+- Hover and click sound effects for on-screen buttons and links (main menu,
+  pause/Game Over buttons, clickable hints, Credits links, Updates release button),
+  mixed through SDL2 audio (no new libraries); missing audio devices or files leave
+  the game silent without failing.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file
   Windows executable.

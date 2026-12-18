@@ -394,13 +394,6 @@ int run(int argc, char* argv[]) {
         paused = false;
         game_over_active = !won;
         game_won_active = won;
-        const bool new_record = game.score() > best_score && game.score() > 0;
-        const SoundId main_sound = won ? SoundId::Win : SoundId::GameOver;
-        audio.play(main_sound);
-        if (new_record) {
-            // Отдельный звук рекорда звучит после основного джингла, а не поверх.
-            audio.play(SoundId::NewRecord, audio.duration_ms(main_sound));
-        }
         record_score(game.score());
     };
 
@@ -414,7 +407,6 @@ int run(int argc, char* argv[]) {
                 if (out.kind == StepKind::AteFood) {
                     log_event("FOOD x=%d y=%d score=%d interval=%u", game.food().x,
                               game.food().y, out.score, out.move_interval);
-                    audio.play(SoundId::Eat);
                 }
                 return true;
             case StepKind::Won:
@@ -442,18 +434,26 @@ int run(int argc, char* argv[]) {
         game_won_active = false;
         screen_state.screen = Screen::Menu;
         screen_state.menu_index = MENU_PLAY;
+        screen_state.menu_hover = -1;
         screen_state.hint_hover = -1;
         screen_state.overlay_hover = -1;
         screen_state.overlay_button_count = 0;
+        screen_state.credit_hover = -1;
+        screen_state.update_link_hover = -1;
     };
 
     auto screen_to_menu = [&]() {
         screen_state.hint_hover = -1;
+        screen_state.overlay_hover = -1;
+        screen_state.credit_hover = -1;
+        screen_state.update_link_hover = -1;
+        screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
     };
 
     auto run_hint = [&](HintAction action) {
         screen_state.hint_hover = -1;
+        audio.play(SoundId::Click);
         switch (action) {
             case HintAction::Restart:
                 // с Game Over "Restart" обязан снимать и оверлей, иначе поле
@@ -467,7 +467,6 @@ int run(int argc, char* argv[]) {
                 screen_state.screen = Screen::Game;
                 screen_state.overlay_hover = -1;
                 screen_state.overlay_button_count = 0;
-                audio.play(SoundId::Restart);
                 log_event("RESTART score=%d", game.score());
                 break;
             case HintAction::Continue:
@@ -475,7 +474,6 @@ int run(int argc, char* argv[]) {
                     game_to_menu();
                 } else {
                     paused = false;
-                    audio.play(SoundId::Resume);
                 }
                 break;
             case HintAction::Menu:
@@ -494,7 +492,7 @@ int run(int argc, char* argv[]) {
 
     auto activate = [&](int index) {
         if (index < 0 || index >= MENU_COUNT) return;
-        audio.play(index == MENU_PLAY ? SoundId::Start : SoundId::MenuSelect);
+        audio.play(SoundId::Click);
         if (index == MENU_PLAY) {
             game.reset();
             paused = false;
@@ -629,37 +627,59 @@ int run(int argc, char* argv[]) {
                 }
             } else if (event.type == SDL_MOUSEMOTION) {
                 SDL_Point pt{event.motion.x, event.motion.y};
-                screen_state.hint_hover = hint_at(screen_state, &pt, screen_state.screen);
-                screen_state.overlay_hover =
+                const int new_hint = hint_at(screen_state, &pt, screen_state.screen);
+                if (new_hint >= 0 && new_hint != screen_state.hint_hover) {
+                    audio.play(SoundId::Hover);
+                }
+                screen_state.hint_hover = new_hint;
+                const int new_overlay =
                     overlay_at(screen_state, &pt, screen_state.screen, paused, game_over_active,
                                game_won_active);
+                if (new_overlay >= 0 && new_overlay != screen_state.overlay_hover) {
+                    audio.play(SoundId::Hover);
+                }
+                screen_state.overlay_hover = new_overlay;
                 if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
+                    int new_menu_hover = -1;
                     for (int i = 0; i < MENU_COUNT; ++i) {
                         if (SDL_PointInRect(&pt, &ml.buttons[i])) {
-                            if (screen_state.menu_index != i) {
-                                screen_state.menu_index = i;
-                                audio.play(SoundId::MenuMove);
-                            }
+                            new_menu_hover = i;
                             break;
                         }
                     }
+                    if (new_menu_hover >= 0 &&
+                        new_menu_hover != screen_state.menu_hover) {
+                        audio.play(SoundId::Hover);
+                    }
+                    screen_state.menu_hover = new_menu_hover;
+                    if (new_menu_hover >= 0) screen_state.menu_index = new_menu_hover;
                 } else if (screen_state.screen == Screen::Update) {
-                    screen_state.update_link_hover =
+                    const int new_link_hover =
                         screen_state.update_link_hit.w > 0 &&
                                 SDL_PointInRect(&pt, &screen_state.update_link_hit)
                             ? 0
                             : -1;
+                    if (new_link_hover >= 0 &&
+                        new_link_hover != screen_state.update_link_hover) {
+                        audio.play(SoundId::Hover);
+                    }
+                    screen_state.update_link_hover = new_link_hover;
                 } else if (screen_state.screen == Screen::Credits) {
                     SDL_Rect link_rects[CREDIT_LINK_COUNT];
                     credit_link_rects(ui, ui.lay_w(), ui.lay_h(), link_rects);
-                    screen_state.credit_hover = -1;
+                    int new_credit_hover = -1;
                     for (int i = 0; i < CREDIT_LINK_COUNT; ++i) {
                         if (SDL_PointInRect(&pt, &link_rects[i])) {
-                            screen_state.credit_hover = i;
+                            new_credit_hover = i;
                             break;
                         }
                     }
+                    if (new_credit_hover >= 0 &&
+                        new_credit_hover != screen_state.credit_hover) {
+                        audio.play(SoundId::Hover);
+                    }
+                    screen_state.credit_hover = new_credit_hover;
                 }
             } else if (event.type == SDL_MOUSEBUTTONDOWN) {
                 // только ЛКМ: правый клик не должен жать оверлеи и подсказки
@@ -690,21 +710,28 @@ int run(int argc, char* argv[]) {
                     bool opened = false;
                     for (int i = 0; i < CREDIT_LINK_COUNT; ++i) {
                         if (SDL_PointInRect(&pt, &link_rects[i])) {
+                            audio.play(SoundId::Click);
                             open_url(CREDIT_LINKS[i].url, log_line);
                             opened = true;
                             break;
                         }
                     }
                     if (!opened) {
+                        if (hint_at(screen_state, &pt, screen_state.screen) >= 0) {
+                            audio.play(SoundId::Click);
+                        }
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Update) {
                     if (screen_state.update_link_hit.w > 0 &&
                         SDL_PointInRect(&pt, &screen_state.update_link_hit) &&
                         !updates.url().empty()) {
+                        audio.play(SoundId::Click);
                         open_url(updates.url(), log_line);
                     } else {
-                        screen_state.update_link_hover = -1;
+                        if (hint_at(screen_state, &pt, screen_state.screen) >= 0) {
+                            audio.play(SoundId::Click);
+                        }
                         screen_to_menu();
                     }
                 } else {
@@ -725,11 +752,11 @@ int run(int argc, char* argv[]) {
                         case SDL_SCANCODE_UP:
                             screen_state.menu_index =
                                 (screen_state.menu_index + MENU_COUNT - 1) % MENU_COUNT;
-                            audio.play(SoundId::MenuMove);
+                            audio.play(SoundId::Hover);
                             break;
                         case SDL_SCANCODE_DOWN:
                             screen_state.menu_index = (screen_state.menu_index + 1) % MENU_COUNT;
-                            audio.play(SoundId::MenuMove);
+                            audio.play(SoundId::Hover);
                             break;
                         case SDL_SCANCODE_RETURN:
                         case SDL_SCANCODE_SPACE:
@@ -781,7 +808,7 @@ int run(int argc, char* argv[]) {
                             run_hint(HintAction::Continue);
                             log_event("PAUSE off");
                         } else if (sc == SDL_SCANCODE_ESCAPE) {
-                            game_to_menu();
+                            run_hint(HintAction::Menu);
                             log_event("PAUSE to menu");
                         }
                     } else {
@@ -798,7 +825,6 @@ int run(int argc, char* argv[]) {
                             case SDL_SCANCODE_D: game.queue_turn(1, 0); break;
                             case SDL_SCANCODE_ESCAPE:
                                 paused = true;
-                                audio.play(SoundId::Pause);
                                 log_event("PAUSE on");
                                 break;
                             default:

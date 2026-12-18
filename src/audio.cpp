@@ -10,8 +10,8 @@ namespace {
 
 // Порядок обязан совпадать с enum class SoundId.
 constexpr const char* SOUND_FILES[] = {
-    "eat.wav", "gameover.wav", "win.wav", "menu_move.wav", "menu_select.wav",
-    "start.wav", "pause.wav", "resume.wav", "restart.wav", "new_record.wav",
+    "hover.wav",
+    "click.wav",
 };
 static_assert(sizeof(SOUND_FILES) / sizeof(SOUND_FILES[0]) ==
                   static_cast<size_t>(SoundId::Count),
@@ -69,7 +69,6 @@ bool Audio::init(LogFn log) {
 
     loaded_count_ = 0;
     for (Voice& v : voices_) v = Voice{};
-    played_frames_ = 0;
     for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
         std::string rel = std::string("assets/sounds/") + SOUND_FILES[i];
         std::string path = find_asset(rel.c_str());
@@ -102,7 +101,6 @@ void Audio::shutdown() {
     }
     for (Sound& s : sounds_) s.pcm.clear();
     for (Voice& v : voices_) v = Voice{};
-    played_frames_ = 0;
     loaded_count_ = 0;
     have_ = SDL_AudioSpec{};
     if (audio_subsystem_) {
@@ -178,7 +176,7 @@ bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error
     return true;
 }
 
-void Audio::play(SoundId id, uint32_t delay_ms) {
+void Audio::play(SoundId id) {
     const int index = static_cast<int>(id);
     if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
         sounds_[index].pcm.empty()) {
@@ -210,8 +208,6 @@ void Audio::play(SoundId id, uint32_t delay_ms) {
     voice.active = true;
     voice.sound = &sounds_[index];
     voice.frame = 0;
-    voice.start_frame =
-        played_frames_ + static_cast<uint64_t>(delay_ms) * static_cast<uint64_t>(have_.freq) / 1000ULL;
     SDL_UnlockAudioDevice(device_);
 }
 
@@ -226,11 +222,7 @@ void Audio::mix(Uint8* stream, int len) {
         Voice& voice = voices_[v];
         if (!voice.active || !voice.sound) continue;
         const size_t total_frames = voice.sound->pcm.size() / channels;
-        if (voice.start_frame > played_frames_ + frames) continue;
-
         for (size_t f = 0; f < frames; ++f) {
-            const uint64_t abs_frame = played_frames_ + f;
-            if (abs_frame < voice.start_frame) continue;
             if (voice.frame >= total_frames) {
                 voice.active = false;
                 break;
@@ -247,7 +239,6 @@ void Audio::mix(Uint8* stream, int len) {
         }
         if (voice.frame >= total_frames) voice.active = false;
     }
-    played_frames_ += frames;
 }
 
 }  // namespace ks

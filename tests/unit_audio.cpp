@@ -57,15 +57,15 @@ int main() {
     for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
         audio.play(static_cast<SoundId>(i));
     }
-    for (int i = 0; i < 20; ++i) audio.play(SoundId::Eat);
-    audio.play(SoundId::NewRecord, 50);
+    for (int i = 0; i < 20; ++i) audio.play(SoundId::Hover);
+    audio.play(SoundId::Click);
     SDL_Delay(120);
     check(audio.available(), "audio still available after mixing playback");
 
     audio.shutdown();
     check(!audio.available(), "shutdown closes the device");
     check(audio.loaded_count() == 0, "shutdown clears loaded sounds");
-    check(audio.duration_ms(SoundId::Eat) == 0, "duration is zero when shut down");
+    check(audio.duration_ms(SoundId::Hover) == 0, "duration is zero when shut down");
 
     check(audio.init(log), "audio can be reinitialized");
     audio.shutdown();
@@ -79,8 +79,8 @@ int main() {
         Audio missing;
         check(!missing.init(log), "missing sound files report failure");
         check(!missing.available(), "failed init leaves audio unavailable");
-        missing.play(SoundId::Eat);
-        check(missing.duration_ms(SoundId::Eat) == 0,
+        missing.play(SoundId::Hover);
+        check(missing.duration_ms(SoundId::Hover) == 0,
               "play and duration are safe after failed init");
         if (chdir(original) != 0) {
             check(false, "restore working directory");

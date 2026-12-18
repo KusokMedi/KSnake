@@ -59,6 +59,7 @@ struct OverlayButton {
 struct ScreenState {
     Screen screen = Screen::Menu;
     int menu_index = MENU_PLAY;
+    int menu_hover = -1;
     bool menu_coming[MENU_COUNT] = {};
     Uint32 menu_coming_start[MENU_COUNT] = {};
     Uint32 menu_coming_until[MENU_COUNT] = {};
