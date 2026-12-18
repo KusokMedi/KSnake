@@ -588,9 +588,6 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
 
     int title_w = 0, title_h = 0;
     text_size(ui.gameover(), "Settings", title_w, title_h);
-    int hint_w = 0, hint_h = 0;
-    const char* hint_text = "Esc or Back to return";
-    text_size(ui.small(), hint_text, hint_w, hint_h);
     int line_w = 0, line_h = 0;
     text_size(ui.small(), "Ag", line_w, line_h);
 
@@ -602,7 +599,6 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
     int row_gap = ui.px(8);
     int back_gap = ui.px(18);
     int back_h = ui.px(46);
-    int hint_gap = ui.px(12);
 
     const int sound_rows = 4;
     const int video_rows = 4;
@@ -613,7 +609,7 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
         const int max_rows = sound_rows > video_rows ? sound_rows : video_rows;
         return title_h + title_gap + tab_h + tab_gap +
                max_rows * row_h + (max_rows - 1) * row_gap +
-               back_gap + back_h + hint_gap + hint_h;
+               back_gap + back_h;
     };
     const int avail_content = win_h - ui.px(16) - 2 * pad;
     if (avail_content > 0 && max_content_height() > avail_content) {
@@ -625,7 +621,6 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
         row_gap = std::max(1, static_cast<int>(row_gap * k));
         back_gap = std::max(1, static_cast<int>(back_gap * k));
         back_h = std::max(ui.px(28), static_cast<int>(back_h * k));
-        hint_gap = std::max(1, static_cast<int>(hint_gap * k));
     }
     const int content_h = max_content_height();
     const int pw = std::max(1, std::min(ui.px(560), win_w - ui.px(16)));
@@ -824,8 +819,6 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
     if (bhover) ui.stroke_rect(back.x, back.y, back.w, back.h, 150, 255, 175);
     ui.render_text(ui.button(), "Back", cx, back.y + back.h / 2, bhover ? 150 : 46,
                    bhover ? 255 : 204, bhover ? 175 : 113);
-    y += back_h + hint_gap;
-    ui.render_text(ui.small(), hint_text, cx, y + hint_h / 2, 155, 155, 155);
 
     // Tooltip поверх всего.
     if (tooltip) {
