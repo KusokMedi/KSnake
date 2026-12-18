@@ -38,8 +38,12 @@ Settings sanitize_settings(Settings s) {
     s.volume = std::clamp(s.volume, SETTINGS_VOLUME_MIN, SETTINGS_VOLUME_MAX);
     s.pitch_percent = std::clamp(s.pitch_percent, SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
     s.fps_limit = std::clamp(s.fps_limit, SETTINGS_FPS_LIMIT_MIN, SETTINGS_FPS_LIMIT_MAX);
-    // Зависимость: кастомный лимит FPS имеет смысл только без VSync.
-    if (s.vsync) s.fps_unlock = false;
+    // VSync и SCFL взаимоисключающие, и один режим должен быть включён.
+    if (s.vsync) {
+        s.fps_unlock = false;
+    } else if (!s.fps_unlock) {
+        s.vsync = true;
+    }
     return s;
 }
 

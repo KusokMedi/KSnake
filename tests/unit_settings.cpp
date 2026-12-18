@@ -61,6 +61,12 @@ void test_sanitize() {
     s.fps_unlock = true;
     s = sanitize_settings(s);
     check(!s.fps_unlock, "vsync on forces fps unlock off");
+
+    s = default_settings();
+    s.vsync = false;
+    s.fps_unlock = false;
+    s = sanitize_settings(s);
+    check(s.vsync && !s.fps_unlock, "one of vsync/scfl must stay enabled");
 }
 
 void test_missing() {

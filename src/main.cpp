@@ -537,16 +537,21 @@ int run(int argc, char* argv[]) {
             if (settings.vsync) {
                 settings.fps_unlock = false;
                 stop_fps_input(false);
+            } else {
+                // Один режим должен быть включён всегда.
+                settings.fps_unlock = true;
             }
             apply_vsync_setting();
         } else if (item == SETTING_FPS_UNLOCK) {
             settings.fps_unlock = !settings.fps_unlock;
             if (settings.fps_unlock) {
                 settings.vsync = false;
-                apply_vsync_setting();
             } else {
+                // Один режим должен быть включён всегда.
+                settings.vsync = true;
                 stop_fps_input(false);
             }
+            apply_vsync_setting();
         } else {
             return;
         }

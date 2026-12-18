@@ -88,7 +88,7 @@ SDL_VIDEODRIVER=dummy tests/build/unit_update
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_settings` 35/0, `unit_util` 162/0, `unit_update` 83/0.
+`unit_settings` 36/0, `unit_util` 162/0, `unit_update` 83/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
