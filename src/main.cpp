@@ -5,7 +5,7 @@
 #include <SDL_ttf.h>
 
 #ifdef _WIN32
-// ShellExecuteW для открытия ссылки без оболочки (см. open_url).
+// ShellExecuteW — fallback для открытия ссылки (см. open_url).
 // shellapi.h требует windows.h первым.
 #include <windows.h>
 #include <shellapi.h>
@@ -40,14 +40,22 @@ namespace {
 
 void open_url(const std::string& url, const std::function<void(const std::string&)>& log) {
     log("OPEN url=" + url);
+    // SDL_OpenURL использует системный обработчик (xdg-open/ShellExecute) и
+    // лучше интегрируется с фокусом окна, чем ручной detached-запуск.
+    const int rc = SDL_OpenURL(url.c_str());
+    if (rc == 0) {
+        log("OPEN ok");
+    } else {
+        log(std::string("OPEN failed: ") + SDL_GetError());
 #ifdef _WIN32
-    // ShellExecute без оболочки: кавычки и & в URL не превращаются в команду.
-    int rc = static_cast<int>(reinterpret_cast<intptr_t>(
-        ShellExecuteW(nullptr, L"open", utf8_to_wide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL)));
-    log(rc > 32 ? "OPEN ok" : "OPEN failed");
+        int shell_rc = static_cast<int>(reinterpret_cast<intptr_t>(
+            ShellExecuteW(nullptr, L"open", utf8_to_wide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL)));
+        log(shell_rc > 32 ? "OPEN fallback ok" : "OPEN fallback failed");
 #else
-    spawn_detached({"xdg-open", url});
+        spawn_detached({"xdg-open", url});
+        log("OPEN fallback xdg-open");
 #endif
+    }
 }
 
 // Иконка окна для панели задач и композитора. BMP — единственный формат,
