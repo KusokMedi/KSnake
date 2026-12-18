@@ -892,33 +892,35 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     SDL_Rect tooltip_anchor{0, 0, 0, 0};
 
     if (st.settings_tab == SETTINGS_TAB_DATA) {
-        auto draw_action = [&](int id, const char* label, int by, bool danger) {
+        auto draw_gray = [&](int id, const char* label, int by) {
             SDL_Rect r{row_x, by, row_w, row_h};
             st.settings_rects[id] = r;
             const bool hover = st.settings_hover == id;
-            if (danger) {
-                ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 90 : 60, hover ? 45 : 30, hover ? 45 : 30);
-                if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 140, 140);
-                ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
-                               hover ? 255 : 230, hover ? 170 : 140, hover ? 170 : 140);
-            } else {
-                ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 56 : 36, hover ? 70 : 46, hover ? 56 : 38);
-                if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 255, 175);
-                ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
-                               hover ? 150 : 46, hover ? 255 : 204, hover ? 175 : 113);
-            }
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 62 : 42, hover ? 62 : 42, hover ? 62 : 42);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 150, 150);
+            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 235 : 200, hover ? 235 : 200, hover ? 235 : 200);
+        };
+        auto draw_red = [&](int id, const char* label, int by) {
+            SDL_Rect r{row_x, by, row_w, row_h};
+            st.settings_rects[id] = r;
+            const bool hover = st.settings_hover == id;
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 60, hover ? 40 : 24, hover ? 40 : 24);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
+            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 255 : 231, hover ? 120 : 90, hover ? 120 : 90);
         };
 
         int by = y;
-        draw_action(SETTING_DATA_SHOW, "Show stored data", by, false);
+        draw_gray(SETTING_DATA_SHOW, "Show stored data", by);
         by += row_h + row_gap;
 
         if (st.settings_confirm_action == 0) {
-            draw_action(SETTING_DATA_DELETE_SCORES, "Delete score data", by, true);
+            draw_gray(SETTING_DATA_DELETE_SCORES, "Delete score data", by);
             by += row_h + row_gap;
-            draw_action(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", by, true);
+            draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", by);
             by += row_h + row_gap;
-            draw_action(SETTING_DATA_DELETE_ALL, "Delete all data", by, true);
+            draw_red(SETTING_DATA_DELETE_ALL, "Delete all data", by);
         } else {
             const char* msg = "Delete score data? This cannot be undone.";
             if (st.settings_confirm_action == 2)
@@ -934,13 +936,22 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             st.settings_rects[SETTING_DATA_CONFIRM_NO] = no_r;
             const bool hy = st.settings_hover == SETTING_DATA_CONFIRM_YES;
             const bool hn = st.settings_hover == SETTING_DATA_CONFIRM_NO;
-            ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 120 : 70, hy ? 45 : 30, hy ? 45 : 30);
-            if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 150, 150);
-            ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2, 255, 180, 180);
-            ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 130 : 46, hn ? 40 : 22, hn ? 40 : 22);
-            if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 255, 120, 120);
+            const bool yes_red = (st.settings_confirm_action == 3);
+            if (yes_red) {
+                ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 130 : 60, hy ? 40 : 24, hy ? 40 : 24);
+                if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 120, 120);
+                ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
+                               hy ? 255 : 231, hy ? 120 : 90, hy ? 120 : 90);
+            } else {
+                ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 62 : 42, hy ? 62 : 42, hy ? 62 : 42);
+                if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 150, 150, 150);
+                ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
+                               hy ? 235 : 200, hy ? 235 : 200, hy ? 235 : 200);
+            }
+            ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 62 : 42, hn ? 62 : 42, hn ? 62 : 42);
+            if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 150, 150, 150);
             ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
-                           hn ? 255 : 231, hn ? 120 : 76, hn ? 120 : 60);
+                           hn ? 235 : 200, hn ? 235 : 200, hn ? 235 : 200);
         }
 
         // Выравниваем y под общий layout (Back рисуется после блока).
