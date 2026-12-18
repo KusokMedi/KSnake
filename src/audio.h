@@ -49,7 +49,8 @@ public:
     bool pitch_enabled() const { return pitch_enabled_; }
     int pitch_percent() const { return pitch_percent_; }
 
-    void play(SoundId id);
+    // replace_same: отключить уже играющие голоса этого же звука (для превью).
+    void play(SoundId id, bool replace_same = false);
 
 private:
     static constexpr int kMaxVoices = 64;

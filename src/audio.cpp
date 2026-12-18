@@ -219,7 +219,7 @@ bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error
     return true;
 }
 
-void Audio::play(SoundId id) {
+void Audio::play(SoundId id, bool replace_same) {
     const int index = static_cast<int>(id);
     if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
         sounds_[index].pcm.empty()) {
@@ -227,6 +227,14 @@ void Audio::play(SoundId id) {
     }
 
     SDL_LockAudioDevice(device_);
+    if (replace_same) {
+        // Превью заменяет предыдущий такой же звук, чтобы не накапливать хвосты.
+        for (int i = 0; i < kMaxVoices; ++i) {
+            if (voices_[i].active && voices_[i].sound == &sounds_[index]) {
+                voices_[i].active = false;
+            }
+        }
+    }
     int slot = -1;
     for (int i = 0; i < kMaxVoices; ++i) {
         if (!voices_[i].active) {
@@ -252,9 +260,11 @@ void Audio::play(SoundId id) {
     }
     Voice& voice = voices_[slot];
     float gain = 1.0f;
-    for (int i = 0; i < kMaxVoices; ++i) {
-        if (voices_[i].active && voices_[i].sound == &sounds_[index]) {
-            gain *= 0.5f;
+    if (!replace_same) {
+        for (int i = 0; i < kMaxVoices; ++i) {
+            if (voices_[i].active && voices_[i].sound == &sounds_[index]) {
+                gain *= 0.5f;
+            }
         }
     }
     const float unit = static_cast<float>(next_random() & 0xFFFFFFu) /
