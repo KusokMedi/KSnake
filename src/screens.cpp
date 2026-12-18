@@ -595,68 +595,114 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         std::vector<std::string> code;
         try {
-        code.push_back("{");
-        code.push_back("  \"pref_dir\": \"" + pref + "\",");
-        code.push_back("  \"scores_path\": \"" + (f.scores_path ? *f.scores_path : "") + "\",");
-        code.push_back("  \"settings_path\": \"" + (f.settings_path ? *f.settings_path : "") + "\",");
-        code.push_back("  \"best_score_memory\": " + std::to_string(f.best_score) + ",");
-        code.push_back("  \"files\": [");
+            auto push_json_block = [&](const std::string& indent, const std::string& key,
+                                       const std::string& raw, bool trailing_comma) {
+                code.push_back(indent + "\"" + key + "\":");
+                std::string pretty = raw;
+                try {
+                    pretty = nlohmann::json::parse(raw).dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
+                } catch (...) {
+                    // Не JSON — показываем как обычный текст построчно.
+                    std::string normalized = raw;
+                    if (!normalized.empty() && normalized.back() == '\n') normalized.pop_back();
+                    if (!normalized.empty() && normalized.back() == '\r') normalized.pop_back();
+                    size_t start = 0;
+                    bool first = true;
+                    while (start <= normalized.size()) {
+                        size_t end = normalized.find('\n', start);
+                        std::string line = (end == std::string::npos) ? normalized.substr(start)
+                                                                      : normalized.substr(start, end - start);
+                        if (!line.empty() && line.back() == '\r') line.pop_back();
+                        if (first) {
+                            code.push_back(indent + "  " + line);
+                            first = false;
+                        } else {
+                            code.push_back(indent + "  " + line);
+                        }
+                        if (end == std::string::npos) break;
+                        start = end + 1;
+                    }
+                    if (first) code.push_back(indent + "  \"\"");
+                    if (trailing_comma) code.back() += ",";
+                    return;
+                }
+                // Pretty JSON: разбиваем на строки и добавляем отступ.
+                size_t start = 0;
+                bool last_line = false;
+                while (!last_line) {
+                    size_t end = pretty.find('\n', start);
+                    std::string line;
+                    if (end == std::string::npos) {
+                        line = pretty.substr(start);
+                        last_line = true;
+                    } else {
+                        line = pretty.substr(start, end - start);
+                    }
+                    if (last_line && trailing_comma) line += ",";
+                    code.push_back(indent + "  " + line);
+                    if (last_line) break;
+                    start = end + 1;
+                }
+            };
 
-        std::vector<std::string> files;
-        std::error_code ec;
-        if (!pref.empty() && std::filesystem::exists(pref, ec)) {
-            for (const auto& e : std::filesystem::directory_iterator(pref, ec)) {
-                if (ec) break;
+            code.push_back("{");
+            code.push_back("  \"pref_dir\": " + nlohmann::json(pref).dump() + ",");
+            code.push_back("  \"scores_path\": " + nlohmann::json(f.scores_path ? *f.scores_path : std::string()).dump() + ",");
+            code.push_back("  \"settings_path\": " + nlohmann::json(f.settings_path ? *f.settings_path : std::string()).dump() + ",");
+            code.push_back("  \"best_score_memory\": " + std::to_string(f.best_score) + ",");
+            code.push_back("  \"files\": [");
+
+            std::vector<std::string> files;
+            std::error_code ec;
+            if (!pref.empty() && std::filesystem::exists(pref, ec)) {
+                for (const auto& e : std::filesystem::directory_iterator(pref, ec)) {
+                    if (ec) break;
+                    std::error_code ec2;
+                    if (e.is_regular_file(ec2)) files.push_back(e.path().filename().string());
+                }
+            }
+            std::sort(files.begin(), files.end());
+            if (files.empty()) {
+                code.push_back("    { \"name\": null, \"status\": \"no files\" }");
+            }
+            for (size_t i = 0; i < files.size(); ++i) {
+                const std::string& name = files[i];
+                const std::string path = pref + name;
                 std::error_code ec2;
-                if (e.is_regular_file(ec2)) files.push_back(e.path().filename().string());
-            }
-        }
-        std::sort(files.begin(), files.end());
-        if (files.empty()) {
-            code.push_back("    { \"name\": null, \"status\": \"no files\" }");
-        }
-        for (size_t i = 0; i < files.size(); ++i) {
-            const std::string& name = files[i];
-            const std::string path = pref + name;
-            std::error_code ec2;
-            const auto sz = std::filesystem::file_size(path, ec2);
-            const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
-            std::string content;
-            const bool ok = read_text_file(path, content);
-            if (!ok) content = "<missing/unreadable>";
-            nlohmann::json content_val = content;
-            try { content_val = nlohmann::json::parse(content); } catch (...) { content_val = content; }
-            code.push_back("    {");
-            code.push_back("      \"name\": \"" + name + "\",");
-            code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
-            code.push_back("      \"content\": " + content_val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
-            code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
-        }
-        code.push_back("  ],");
-        code.push_back("  \"export_file\": {");
-        {
-            const std::string ep = f.export_path ? *f.export_path : std::string();
-            std::error_code ec3;
-            const bool exists = !ep.empty() && std::filesystem::exists(ep, ec3);
-            code.push_back("    \"path\": \"" + ep + "\",");
-            code.push_back(std::string("    \"exists\": ") + (exists ? "true" : "false") + ",");
-            if (exists) {
-                const auto sz = std::filesystem::file_size(ep, ec3);
-                const unsigned long long b = ec3 ? 0ULL : static_cast<unsigned long long>(sz);
-                code.push_back("    \"size_bytes\": " + std::to_string(b) + ",");
+                const auto sz = std::filesystem::file_size(path, ec2);
+                const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
                 std::string content;
-                const bool ok = read_text_file(ep, content);
+                const bool ok = read_text_file(path, content);
                 if (!ok) content = "<missing/unreadable>";
-                nlohmann::json content_val = content;
-                try { content_val = nlohmann::json::parse(content); } catch (...) { content_val = content; }
-                code.push_back("    \"content\": " + content_val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
-            } else {
-                code.push_back("    \"size_bytes\": 0,");
-                code.push_back("    \"content\": null");
+                code.push_back("    {");
+                code.push_back("      \"name\": " + nlohmann::json(name).dump() + ",");
+                code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
+                push_json_block("      ", "content", content, false);
+                code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
             }
-        }
-        code.push_back("  }");
-        code.push_back("}");
+            code.push_back("  ],");
+            code.push_back("  \"export_file\": {");
+            {
+                const std::string ep = f.export_path ? *f.export_path : std::string();
+                std::error_code ec3;
+                const bool exists = !ep.empty() && std::filesystem::exists(ep, ec3);
+                code.push_back("    \"path\": " + nlohmann::json(ep).dump() + ",");
+                code.push_back(std::string("    \"exists\": ") + (exists ? "true" : "false") + ",");
+                if (exists) {
+                    const auto sz = std::filesystem::file_size(ep, ec3);
+                    const unsigned long long b = ec3 ? 0ULL : static_cast<unsigned long long>(sz);
+                    code.push_back("    \"size_bytes\": " + std::to_string(b) + ",");
+                    std::string content;
+                    const bool ok = read_text_file(ep, content);
+                    if (!ok) content = "<missing/unreadable>";
+                    push_json_block("    ", "content", content, false);
+                } else {
+                    code.push_back("    \"size_bytes\": 0,");
+                    code.push_back("    \"content\": null");
+                }
+            }
+            code.push_back("  }");
+            code.push_back("}");
         } catch (const std::exception& e) {
             code.clear();
             code.push_back("{");
@@ -856,25 +902,24 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     if (st.settings_tab == SETTINGS_TAB_VIDEO) visible_rows = video_rows;
     else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
 
-    // Высота панели берётся по максимальной вкладке, чтобы размер не прыгал.
-    auto max_content_height = [&]() {
-        const int max_rows = std::max(sound_rows, std::max(video_rows, data_rows));
+    // Высота панели по текущей вкладке (чтобы Sound/Video не сжимались из-за Data).
+    auto content_height = [&]() {
         return title_h + title_gap + tab_h + tab_gap +
-               max_rows * row_h + (max_rows - 1) * row_gap +
+               visible_rows * row_h + (visible_rows - 1) * row_gap +
                back_gap + back_h;
     };
     const int avail_content = win_h - ui.px(16) - 2 * pad;
-    if (avail_content > 0 && max_content_height() > avail_content) {
-        const double k = static_cast<double>(avail_content) / max_content_height();
+    if (avail_content > 0 && content_height() > avail_content) {
+        const double k = static_cast<double>(avail_content) / content_height();
         title_gap = std::max(1, static_cast<int>(title_gap * k));
         tab_h = std::max(ui.px(24), static_cast<int>(tab_h * k));
         tab_gap = std::max(1, static_cast<int>(tab_gap * k));
-        row_h = std::max(ui.px(26), static_cast<int>(row_h * k));
+        row_h = std::max(ui.px(24), static_cast<int>(row_h * k));
         row_gap = std::max(1, static_cast<int>(row_gap * k));
         back_gap = std::max(1, static_cast<int>(back_gap * k));
         back_h = std::max(ui.px(28), static_cast<int>(back_h * k));
     }
-    const int content_h = max_content_height();
+    const int content_h = content_height();
     const int pw = std::max(1, std::min(ui.px(560), win_w - ui.px(16)));
     const int ph = std::max(1, std::min(content_h + 2 * pad, win_h - ui.px(16)));
     const int panel_x = cx - pw / 2;

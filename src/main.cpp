@@ -1393,19 +1393,27 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
                     if (sc == SDL_SCANCODE_UP) {
                         screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 1);
+                        continue;
                     } else if (sc == SDL_SCANCODE_DOWN) {
                         screen_state.settings_data_scroll += 1;
+                        continue;
                     } else if (sc == SDL_SCANCODE_PAGEUP) {
                         screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 10);
+                        continue;
                     } else if (sc == SDL_SCANCODE_PAGEDOWN) {
                         screen_state.settings_data_scroll += 10;
+                        continue;
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
                         screen_state.settings_data_copied = false;
                         audio.play(SoundId::Click);
+                        continue;
+                    } else if (sc == SDL_SCANCODE_F11) {
+                        // Разрешаем fullscreen в просмотре данных.
+                    } else {
+                        continue;
                     }
-                    continue;
                 }
 
                 if (sc == SDL_SCANCODE_F11) {
