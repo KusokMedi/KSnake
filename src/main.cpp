@@ -256,8 +256,17 @@ int run(int argc, char* argv[]) {
 
     const std::string pref_dir = user_pref_dir();
     const std::string scores_path = pref_dir + "scores.json";
-    int best_score = load_best_score(scores_path);
+    ScoreLoadResult initial_score = load_best_score_ex(scores_path);
+    int best_score = initial_score.status == ScoreLoadStatus::Ok ? initial_score.score : 0;
+    // Максимум, который ещё не подтверждён на диске. Хранится отдельно от
+    // best_score, чтобы повторять запись даже после партии с меньшим счётом.
+    int pending_best = 0;
     log_event("BEST score=%d path=%s", best_score, scores_path.c_str());
+    if (initial_score.status != ScoreLoadStatus::Ok &&
+        initial_score.status != ScoreLoadStatus::Missing) {
+        log_event("BEST load status=%s path=%s", score_load_status_name(initial_score.status),
+                  scores_path.c_str());
+    }
 
     UpdateChecker updates(pref_dir, app_version);
     updates.set_logger(log_line);
@@ -322,15 +331,64 @@ int run(int argc, char* argv[]) {
                sc == SDL_SCANCODE_TAB;
     };
 
+    // Рекорд сохраняется с межпроцессной блокировкой и только как максимум:
+    // второй экземпляр игры или временная ошибка чтения не могут понизить
+    // уже записанный результат. При ошибке записи pending_best остаётся и
+    // повторяется по таймеру, при следующей партии и перед выходом.
+    const uint64_t kScoreRetryMs = 2000;
+    uint64_t next_score_sync_ms = SDL_GetTicks64() + kScoreRetryMs;
+    uint64_t last_save_fail_log_ms = 0;
+    int last_save_fail_score = -1;
+
+    auto flush_pending_score = [&]() -> bool {
+        if (pending_best <= 0) return true;
+        const int target = pending_best;
+        SaveScoreResult r = save_best_score(scores_path, target);
+        if (!r.confirmed) {
+            const uint64_t ticks = SDL_GetTicks64();
+            if (last_save_fail_score != target || last_save_fail_log_ms == 0 ||
+                ticks - last_save_fail_log_ms >= 10000) {
+                log_event("BEST save failed score=%d", target);
+                last_save_fail_score = target;
+                last_save_fail_log_ms = ticks;
+            }
+            return false;
+        }
+        if (r.best > best_score) best_score = r.best;
+        if (best_score < target) best_score = target;
+        pending_best = 0;
+        last_save_fail_score = -1;
+        if (r.wrote) {
+            log_event("BEST new score=%d", best_score);
+        } else if (r.best > target) {
+            log_event("BEST synced score=%d", best_score);
+        }
+        return true;
+    };
+
+    auto sync_best_from_disk = [&]() {
+        ScoreLoadResult r = load_best_score_ex(scores_path);
+        if (r.status != ScoreLoadStatus::Ok) return;
+        if (r.score > best_score) {
+            best_score = r.score;
+            log_event("BEST disk score=%d", r.score);
+        }
+        if (pending_best > 0 && r.score >= pending_best) pending_best = 0;
+    };
+
+    auto record_score = [&](int score) {
+        if (score > best_score) {
+            best_score = score;
+            if (score > pending_best) pending_best = score;
+        }
+        flush_pending_score();
+    };
+
     auto finish_game = [&](bool won) {
         paused = false;
         game_over_active = !won;
         game_won_active = won;
-        if (game.score() > best_score) {
-            best_score = game.score();
-            save_best_score(scores_path, best_score);
-            log_event("BEST new score=%d", best_score);
-        }
+        record_score(game.score());
     };
 
     auto step_game = [&]() -> bool {
@@ -364,6 +422,7 @@ int run(int argc, char* argv[]) {
     };
 
     auto game_to_menu = [&]() {
+        if (screen_state.screen == Screen::Game) record_score(game.score());
         paused = false;
         game_over_active = false;
         game_won_active = false;
@@ -737,6 +796,18 @@ int run(int argc, char* argv[]) {
             log_event("UPDATE background check again");
         }
 
+        // Раз в kScoreRetryMs: либо повторяем несохранённый рекорд, либо
+        // подтягиваем максимум, записанный другим экземпляром игры.
+        const uint64_t score_tick = SDL_GetTicks64();
+        if (score_tick >= next_score_sync_ms) {
+            next_score_sync_ms = score_tick + kScoreRetryMs;
+            if (pending_best > 0) {
+                flush_pending_score();
+            } else {
+                sync_best_from_disk();
+            }
+        }
+
         // Доля текущего тика для плавной интерполяции отрисовки змейки. Вне
         // активной игры (Game Over, Won, меню) — 1.0: рисуем ровно текущие клетки.
         // На паузе значение НЕ пересчитывается и сохраняется с прошлого кадра, чтобы
@@ -776,6 +847,14 @@ int run(int argc, char* argv[]) {
                 SDL_Delay(static_cast<Uint32>(target_frame_ms - spent_ms + 0.5));
             }
         }
+    }
+
+    // Выход из незавершённой партии (закрытие окна) тоже засчитывается:
+    // любой достигнутый максимум сохраняется, а не только Game Over/Won.
+    if (screen_state.screen == Screen::Game) {
+        record_score(game.score());
+    } else {
+        flush_pending_score();
     }
 
     live_redraw_uninstall();

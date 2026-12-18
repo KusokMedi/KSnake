@@ -13,4 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Best score is merged as a maximum under a cross-process lock, so a second game
+  instance or a transient read error can no longer lower the saved record.
+- Failed score writes are reported in the log, retried, and retried again after a
+  weaker run; exiting to the menu from pause or closing the window now saves the
+  current run's score.
+- A corrupt `scores.json` is distinguished from missing/unreadable files and is
+  replaced with a valid record on the next save.
+
 ### Removed

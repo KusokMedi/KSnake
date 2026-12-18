@@ -23,7 +23,8 @@ Read this in [Русский](README_RU.md).
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
-- Best score saved to a signed JSON file
+- Best score saved to a signed JSON file and merged as a maximum across running
+  instances; an unfinished run's score also counts when exiting to the menu or closing the window
 - Update check against GitHub releases: runs in the background at startup (no more than
   once every 8 hours, the result is remembered between launches) and manually from the
   main menu
