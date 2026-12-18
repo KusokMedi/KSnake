@@ -485,6 +485,30 @@ int run(int argc, char* argv[]) {
             }
         }
     };
+    auto stop_fps_input = [&](bool commit) {
+        if (!screen_state.settings_fps_input_active) return;
+        if (commit && !screen_state.settings_fps_input.empty()) {
+            try {
+                const int val = std::stoi(screen_state.settings_fps_input);
+                const int clamped = std::clamp(val, SETTINGS_FPS_LIMIT_MIN, SETTINGS_FPS_LIMIT_MAX);
+                if (clamped != settings.fps_limit) {
+                    settings.fps_limit = clamped;
+                    settings_changed(false);
+                }
+            } catch (...) {
+                // Неполный/битый ввод — оставляем прежнее значение.
+            }
+        }
+        screen_state.settings_fps_input_active = false;
+        screen_state.settings_fps_input.clear();
+        SDL_StopTextInput();
+    };
+    auto start_fps_input = [&]() {
+        if (settings_item_dimmed(settings, SETTING_FPS_LIMIT)) return;
+        screen_state.settings_fps_input_active = true;
+        screen_state.settings_fps_input = std::to_string(settings.fps_limit);
+        SDL_StartTextInput();
+    };
     auto set_setting_from_x = [&](int item, int x) -> bool {
         if (settings_item_dimmed(settings, item)) return false;
         const int val = settings_slider_value_at(screen_state, item, x);
@@ -510,9 +534,15 @@ int run(int argc, char* argv[]) {
             settings.fullscreen_on_start = !settings.fullscreen_on_start;
         } else if (item == SETTING_VSYNC) {
             settings.vsync = !settings.vsync;
+            if (settings.vsync) {
+                settings.fps_unlock = false;
+                stop_fps_input(false);
+            }
             apply_vsync_setting();
         } else if (item == SETTING_FPS_UNLOCK) {
+            if (settings.vsync) return; // нельзя включить, пока включён VSync
             settings.fps_unlock = !settings.fps_unlock;
+            if (!settings.fps_unlock) stop_fps_input(false);
         } else {
             return;
         }
@@ -580,6 +610,9 @@ int run(int argc, char* argv[]) {
         screen_state.update_link_hover = -1;
         screen_state.settings_hover = -1;
         screen_state.settings_drag = -1;
+        screen_state.settings_fps_input_active = false;
+        screen_state.settings_fps_input.clear();
+        SDL_StopTextInput();
         screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
     };
@@ -894,7 +927,10 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Settings) {
                     const int item = settings_at(screen_state, &pt);
-                    if (item >= 100 && item < 100 + SETTINGS_TAB_COUNT) {
+                    if (item >= 200) {
+                        // Иконка подсказки: звук не нужен, tooltip показывается по hover.
+                    } else if (item >= 100 && item < 100 + SETTINGS_TAB_COUNT) {
+                        stop_fps_input(true);
                         const int tab = item - 100;
                         if (tab != screen_state.settings_tab) {
                             screen_state.settings_tab = tab;
@@ -902,9 +938,17 @@ int run(int argc, char* argv[]) {
                             audio.play(SoundId::Click);
                         }
                     } else if (item == SETTING_BACK) {
+                        stop_fps_input(true);
                         audio.play(SoundId::Click);
                         screen_to_menu();
+                    } else if (item == SETTING_FPS_LIMIT) {
+                        if (!settings_item_dimmed(settings, item)) {
+                            if (!screen_state.settings_fps_input_active) start_fps_input();
+                        } else {
+                            stop_fps_input(true);
+                        }
                     } else if (item >= 0 && item < SETTING_BACK) {
+                        stop_fps_input(true);
                         if (settings_is_slider(item)) {
                             if (!settings_item_dimmed(settings, item) &&
                                 SDL_PointInRect(&pt, &screen_state.settings_tracks[item])) {
@@ -913,9 +957,11 @@ int run(int argc, char* argv[]) {
                                     audio.play(SoundId::Click);
                                 }
                             }
-                        } else {
+                        } else if (!settings_item_dimmed(settings, item) || item == SETTING_VSYNC) {
                             toggle_setting(item);
                         }
+                    } else {
+                        stop_fps_input(true);
                     }
                 } else {
                     int idx = hint_at(screen_state, &pt, screen_state.screen);
@@ -924,6 +970,15 @@ int run(int argc, char* argv[]) {
             } else if (event.type == SDL_MOUSEBUTTONUP) {
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     screen_state.settings_drag = -1;
+                }
+            } else if (event.type == SDL_TEXTINPUT) {
+                if (screen_state.screen == Screen::Settings &&
+                    screen_state.settings_fps_input_active) {
+                    for (const char* p = event.text.text; *p; ++p) {
+                        if (*p >= '0' && *p <= '9' && screen_state.settings_fps_input.size() < 3) {
+                            screen_state.settings_fps_input.push_back(*p);
+                        }
+                    }
                 }
             } else if (event.type == SDL_MOUSEWHEEL) {
                 if (screen_state.screen == Screen::Settings && event.wheel.y != 0) {
@@ -1012,7 +1067,18 @@ int run(int argc, char* argv[]) {
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {
-                    if (sc == SDL_SCANCODE_ESCAPE) {
+                    if (screen_state.settings_fps_input_active) {
+                        if (sc == SDL_SCANCODE_ESCAPE) {
+                            stop_fps_input(false);
+                        } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                            stop_fps_input(true);
+                        } else if (sc == SDL_SCANCODE_BACKSPACE) {
+                            if (!screen_state.settings_fps_input.empty()) {
+                                screen_state.settings_fps_input.pop_back();
+                            }
+                        }
+                    } else if (sc == SDL_SCANCODE_ESCAPE) {
+                        stop_fps_input(true);
                         screen_to_menu();
                     }
                 } else {
@@ -1107,10 +1173,13 @@ int run(int argc, char* argv[]) {
         // поверх этого — двойная синхронизация: на 60 Гц он добавлял рывки и
         // задержку ввода, а на высокой частоте жёстко упирал цикл в 60 FPS.
         // Поэтому лимитируем кадры только когда VSync недоступен (software/dummy
-        // renderer), и то по частоте текущего монитора. FPS unlock отключает этот
-        // лимит (актуально при выключенном VSync).
-        if (!vsync_active && !settings.fps_unlock) {
-            const double target_frame_ms = 1000.0 / static_cast<double>(target_hz);
+        // renderer). При включённом SCFL используем пользовательский лимит FPS.
+        if (!vsync_active) {
+            const int cap_hz = settings.fps_unlock
+                                   ? std::clamp(settings.fps_limit, SETTINGS_FPS_LIMIT_MIN,
+                                                SETTINGS_FPS_LIMIT_MAX)
+                                   : target_hz;
+            const double target_frame_ms = 1000.0 / static_cast<double>(std::max(1, cap_hz));
             const double spent_ms = now_ms() - frame_begin;
             if (spent_ms < target_frame_ms) {
                 SDL_Delay(static_cast<Uint32>(target_frame_ms - spent_ms + 0.5));

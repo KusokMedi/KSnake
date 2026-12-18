@@ -15,10 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sound start quieter, each play uses a slight random pitch variation (~±6%),
   and missing audio devices or files leave the game silent without failing.
 - Settings screen (Sound/Video tabs): master volume 0–100% in 1% steps, mute,
-  pitch variation toggle and range 0–15%, fullscreen-on-start, VSync, and FPS
-  unlock; changes apply immediately, preview the click sound (replacing the
-  previous preview), and autosave to `settings.json` (adjust with click, drag or
-  mouse wheel; `Esc` or `Back` returns to the menu).
+  pitch variation toggle and range 0–15%, fullscreen-on-start, VSync, and SCFL
+  (Set Custom Fps Limit, 10–999, editable when VSync is off and SCFL is on);
+  changes apply immediately, preview the click sound (replacing the previous
+  preview, 25 ms cooldown), and autosave to `settings.json`.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file
   Windows executable.

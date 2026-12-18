@@ -43,9 +43,10 @@ constexpr int SETTING_PITCH_ENABLED = 2;
 constexpr int SETTING_PITCH_RANGE = 3;
 constexpr int SETTING_VSYNC = 4;
 constexpr int SETTING_FPS_UNLOCK = 5;
-constexpr int SETTING_FULLSCREEN = 6;
-constexpr int SETTING_BACK = 7;
-constexpr int SETTING_COUNT = 8;
+constexpr int SETTING_FPS_LIMIT = 6;
+constexpr int SETTING_FULLSCREEN = 7;
+constexpr int SETTING_BACK = 8;
+constexpr int SETTING_COUNT = 9;
 
 struct MenuItem {
     const char* label;
@@ -90,9 +91,12 @@ struct ScreenState {
     int settings_tab = SETTINGS_TAB_SOUND;
     int settings_hover = -1;
     int settings_drag = -1;
+    bool settings_fps_input_active = false;
+    std::string settings_fps_input;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};
+    SDL_Rect settings_help_rects[SETTING_COUNT] = {};
     SDL_Rect hint_rects[MAX_HINTS] = {};
     HintAction hint_actions[MAX_HINTS] = {};
     int hint_count = 0;

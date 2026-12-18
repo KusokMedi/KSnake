@@ -36,19 +36,31 @@ void test_defaults() {
     check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
     check(s.vsync, "default vsync is on");
     check(!s.fps_unlock, "default fps unlock is off");
+    check(s.fps_limit == SETTINGS_FPS_LIMIT_DEFAULT && s.fps_limit == 300,
+          "default fps limit is 300");
 }
 
 void test_sanitize() {
     Settings s;
     s.volume = -10;
     s.pitch_percent = -3;
+    s.fps_limit = 1;
     s = sanitize_settings(s);
     check(s.volume == 0 && s.pitch_percent == 0, "negative values clamp to zero");
+    check(s.fps_limit == SETTINGS_FPS_LIMIT_MIN, "fps limit clamps to min");
 
     s.volume = 150;
     s.pitch_percent = 99;
+    s.fps_limit = 5000;
     s = sanitize_settings(s);
     check(s.volume == 100 && s.pitch_percent == 15, "large values clamp to maximum");
+    check(s.fps_limit == SETTINGS_FPS_LIMIT_MAX, "fps limit clamps to max");
+
+    s = default_settings();
+    s.vsync = true;
+    s.fps_unlock = true;
+    s = sanitize_settings(s);
+    check(!s.fps_unlock, "vsync on forces fps unlock off");
 }
 
 void test_missing() {
@@ -72,13 +84,14 @@ void test_roundtrip() {
     s.fullscreen_on_start = true;
     s.vsync = false;
     s.fps_unlock = true;
+    s.fps_limit = 144;
     check(save_settings(path, s), "save_settings writes custom values");
     const SettingsLoadResult r = load_settings(path);
     check(r.loaded && !r.corrupt, "saved settings load cleanly");
     const Settings& got = r.settings;
     check(got.volume == 33 && got.muted && !got.pitch_enabled &&
               got.pitch_percent == 12 && got.fullscreen_on_start &&
-              !got.vsync && got.fps_unlock,
+              !got.vsync && got.fps_unlock && got.fps_limit == 144,
           "roundtrip preserves every field");
     remove_file(path);
 }
@@ -97,6 +110,7 @@ void test_partial_and_invalid_fields() {
     check(!r.settings.fullscreen_on_start, "missing field keeps default");
     check(r.settings.vsync, "missing vsync keeps default");
     check(!r.settings.fps_unlock, "missing fps_unlock keeps default");
+    check(r.settings.fps_limit == 300, "missing fps_limit keeps default");
     remove_file(path);
 }
 

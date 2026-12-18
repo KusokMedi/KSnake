@@ -37,6 +37,9 @@ Settings default_settings() { return Settings{}; }
 Settings sanitize_settings(Settings s) {
     s.volume = std::clamp(s.volume, SETTINGS_VOLUME_MIN, SETTINGS_VOLUME_MAX);
     s.pitch_percent = std::clamp(s.pitch_percent, SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
+    s.fps_limit = std::clamp(s.fps_limit, SETTINGS_FPS_LIMIT_MIN, SETTINGS_FPS_LIMIT_MAX);
+    // Зависимость: кастомный лимит FPS имеет смысл только без VSync.
+    if (s.vsync) s.fps_unlock = false;
     return s;
 }
 
@@ -65,6 +68,8 @@ SettingsLoadResult load_settings(const std::string& path) {
         if (read_bool_field(j, "vsync", b)) s.vsync = b;
         b = s.fps_unlock;
         if (read_bool_field(j, "fps_unlock", b)) s.fps_unlock = b;
+        int fps = s.fps_limit;
+        if (read_int_field(j, "fps_limit", fps)) s.fps_limit = fps;
         res.settings = sanitize_settings(s);
         res.loaded = true;
         return res;
@@ -84,6 +89,7 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["fullscreen_on_start"] = s.fullscreen_on_start;
     j["vsync"] = s.vsync;
     j["fps_unlock"] = s.fps_unlock;
+    j["fps_limit"] = s.fps_limit;
     return write_text_file(path, j.dump(2) + "\n");
 }
 

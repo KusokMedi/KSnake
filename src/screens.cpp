@@ -605,7 +605,7 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
     int hint_gap = ui.px(12);
 
     const int sound_rows = 4;
-    const int video_rows = 3;
+    const int video_rows = 4;
     const int visible_rows = (st.settings_tab == SETTINGS_TAB_SOUND) ? sound_rows : video_rows;
 
     // Высота панели берётся по максимальной вкладке, чтобы размер не прыгал.
@@ -669,21 +669,24 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
     const int toggle_w = std::max(1, ui.px(68));
     const int toggle_h = std::max(1, ui.px(28));
 
+    enum class RowKind { Slider, Toggle, FpsInput };
     struct RowDef {
         int id;
         const char* label;
-        bool slider;
+        RowKind kind;
+        const char* help;
     };
     const RowDef sound_rows_def[4] = {
-        {SETTING_VOLUME, "Volume", true},
-        {SETTING_MUTE, "Mute", false},
-        {SETTING_PITCH_ENABLED, "Pitch variation", false},
-        {SETTING_PITCH_RANGE, "Pitch range", true},
+        {SETTING_VOLUME, "Volume", RowKind::Slider, nullptr},
+        {SETTING_MUTE, "Mute", RowKind::Toggle, nullptr},
+        {SETTING_PITCH_ENABLED, "Pitch variation", RowKind::Toggle, nullptr},
+        {SETTING_PITCH_RANGE, "Pitch range", RowKind::Slider, nullptr},
     };
-    const RowDef video_rows_def[3] = {
-        {SETTING_VSYNC, "VSync", false},
-        {SETTING_FPS_UNLOCK, "FPS unlock", false},
-        {SETTING_FULLSCREEN, "Fullscreen on start", false},
+    const RowDef video_rows_def[4] = {
+        {SETTING_VSYNC, "VSync", RowKind::Toggle, nullptr},
+        {SETTING_FPS_UNLOCK, "SCFL", RowKind::Toggle, "Set Custom Fps Limit"},
+        {SETTING_FPS_LIMIT, "FPS limit", RowKind::FpsInput, nullptr},
+        {SETTING_FULLSCREEN, "Fullscreen on start", RowKind::Toggle, nullptr},
     };
     const RowDef* rows = (st.settings_tab == SETTINGS_TAB_SOUND) ? sound_rows_def : video_rows_def;
     const int row_count = visible_rows;
@@ -692,16 +695,13 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
     for (int i = 0; i < SETTING_COUNT; ++i) {
         st.settings_rects[i] = {0, 0, 0, 0};
         st.settings_tracks[i] = {0, 0, 0, 0};
+        st.settings_help_rects[i] = {0, 0, 0, 0};
     }
 
-    auto item_dimmed = [&](int id) -> bool {
-        if (id == SETTING_VOLUME) return s.muted;
-        if (id == SETTING_PITCH_RANGE) return !s.pitch_enabled;
-        return false;
-    };
     auto item_value = [&](int id) -> int {
         if (id == SETTING_VOLUME) return s.volume;
         if (id == SETTING_PITCH_RANGE) return s.pitch_percent;
+        if (id == SETTING_FPS_LIMIT) return s.fps_limit;
         return 0;
     };
     auto item_on = [&](int id) -> bool {
@@ -713,20 +713,41 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
         return false;
     };
 
+    const char* tooltip = nullptr;
+    SDL_Rect tooltip_anchor{0, 0, 0, 0};
+
     for (int i = 0; i < row_count; ++i) {
         const RowDef& def = rows[i];
         const SDL_Rect row{row_x, y, row_w, row_h};
         st.settings_rects[def.id] = row;
         const bool hover = st.settings_hover == def.id;
-        const bool dimmed = item_dimmed(def.id);
+        const bool dimmed = settings_item_dimmed(s, def.id);
         if (hover && !dimmed) ui.fill_rect(row.x, row.y, row.w, row.h, 34, 34, 34);
 
-        if (def.slider) {
+        const int cy_row = row.y + row.h / 2;
+        const uint8_t lr = dimmed ? 120 : (hover ? 255 : 225);
+        int lw = 0, lh = 0;
+        text_size(ui.small(), def.label, lw, lh);
+        ui.render_text(ui.small(), def.label, row.x + lw / 2, cy_row, lr, lr, lr);
+
+        // Иконка-подсказка "(?)" рядом с названием.
+        if (def.help) {
+            const std::string help = "(?)";
+            int hw = 0, hh = 0;
+            text_size(ui.small(), help.c_str(), hw, hh);
+            SDL_Rect hr{row.x + lw + ui.px(8), cy_row - hh / 2 - ui.px(2), hw + ui.px(4), hh + ui.px(4)};
+            st.settings_help_rects[def.id] = hr;
+            const bool hhover = st.settings_hover == (200 + def.id);
+            ui.render_text(ui.small(), help.c_str(), hr.x + hr.w / 2, cy_row,
+                           hhover ? 255 : 140, hhover ? 220 : 170, hhover ? 120 : 140);
+            if (hhover) {
+                tooltip = def.help;
+                tooltip_anchor = hr;
+            }
+        }
+
+        if (def.kind == RowKind::Slider) {
             const int line_cy = row.y + line_cy_off;
-            const uint8_t lr = dimmed ? 120 : (hover ? 255 : 225);
-            int lw = 0, lh = 0;
-            text_size(ui.small(), def.label, lw, lh);
-            ui.render_text(ui.small(), def.label, row.x + lw / 2, line_cy, lr, lr, lr);
             const int value = item_value(def.id);
             const std::string val_str = std::to_string(value) + "%";
             int vw = 0, vh = 0;
@@ -754,14 +775,8 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
             if (knob_x < track.x) knob_x = track.x;
             ui.fill_rect(knob_x, bar_y - ui.px(2), knob_w, bar_h + 2 * ui.px(2),
                          dimmed ? 150 : 255, dimmed ? 150 : 255, dimmed ? 150 : 255);
-        } else {
+        } else if (def.kind == RowKind::Toggle) {
             const bool on = item_on(def.id);
-            const int cy_row = row.y + row.h / 2;
-            const uint8_t lr = dimmed ? 120 : (hover ? 255 : 225);
-            int lw = 0, lh = 0;
-            text_size(ui.small(), def.label, lw, lh);
-            ui.render_text(ui.small(), def.label, row.x + lw / 2, cy_row, lr, lr, lr);
-
             const int sw = std::min(toggle_w, std::max(1, row.w / 3));
             const int sh = std::min(toggle_h, std::max(1, row.h - ui.px(6)));
             const int sx = row.x + row.w - sw;
@@ -775,6 +790,23 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
             const char* txt = on ? "On" : "Off";
             const uint8_t tc = on ? 20 : 190;
             ui.render_text(ui.small(), txt, sx + sw / 2, sy + sh / 2, tc, tc, tc);
+        } else {  // FpsInput
+            const int box_w = std::max(ui.px(84), std::min(ui.px(110), row.w / 3));
+            const int box_h = std::min(toggle_h, std::max(1, row.h - ui.px(6)));
+            const int bx = row.x + row.w - box_w;
+            const int by = cy_row - box_h / 2;
+            st.settings_tracks[def.id] = {bx, by, box_w, box_h};
+            const bool active = st.settings_fps_input_active && !dimmed;
+            ui.fill_rect(bx, by, box_w, box_h, active ? 40 : 30, active ? 40 : 30, active ? 40 : 30);
+            ui.stroke_rect(bx, by, box_w, box_h,
+                           active ? 150 : (hover && !dimmed ? 110 : 70),
+                           active ? 255 : (hover && !dimmed ? 110 : 70),
+                           active ? 175 : (hover && !dimmed ? 110 : 70));
+            std::string shown;
+            if (active) shown = st.settings_fps_input + "_";
+            else shown = std::to_string(s.fps_limit);
+            const uint8_t vc = dimmed ? 120 : 235;
+            ui.render_text(ui.small(), shown.c_str(), bx + box_w / 2, cy_row, vc, vc, vc);
         }
         y += row_h + row_gap;
     }
@@ -792,6 +824,24 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
                    bhover ? 255 : 204, bhover ? 175 : 113);
     y += back_h + hint_gap;
     ui.render_text(ui.small(), hint_text, cx, y + hint_h / 2, 155, 155, 155);
+
+    // Tooltip поверх всего.
+    if (tooltip) {
+        int tw = 0, th = 0;
+        text_size(ui.small(), tooltip, tw, th);
+        const int tpadx = ui.px(8);
+        const int tpady = ui.px(5);
+        int tx = tooltip_anchor.x + tooltip_anchor.w + ui.px(6);
+        int ty = tooltip_anchor.y - th - tpady * 2 - ui.px(4);
+        int boxw = tw + tpadx * 2;
+        int boxh = th + tpady * 2;
+        if (tx + boxw > panel_x + pw - ui.px(4)) tx = panel_x + pw - ui.px(4) - boxw;
+        if (tx < panel_x + ui.px(4)) tx = panel_x + ui.px(4);
+        if (ty < panel_top + ui.px(4)) ty = tooltip_anchor.y + tooltip_anchor.h + ui.px(4);
+        ui.fill_rect(tx, ty, boxw, boxh, 18, 18, 18);
+        ui.stroke_rect(tx, ty, boxw, boxh, 120, 120, 120);
+        ui.render_text(ui.small(), tooltip, tx + boxw / 2, ty + boxh / 2, 235, 235, 235);
+    }
 }
 
 void draw_menu(Ui& ui, ScreenState& st, const ScreenFrame& f) {
@@ -961,6 +1011,11 @@ int settings_at(const ScreenState& st, const SDL_Point* pt) {
     for (int t = 0; t < SETTINGS_TAB_COUNT; ++t) {
         if (SDL_PointInRect(pt, &st.settings_tab_rects[t])) return 100 + t;
     }
+    // Иконки подсказок.
+    for (int i = 0; i < SETTING_COUNT; ++i) {
+        if (st.settings_help_rects[i].w <= 0) continue;
+        if (SDL_PointInRect(pt, &st.settings_help_rects[i])) return 200 + i;
+    }
     // Элементы текущей вкладки + Back.
     for (int i = 0; i < SETTING_COUNT; ++i) {
         if (st.settings_rects[i].w <= 0) continue;
@@ -982,6 +1037,8 @@ int settings_slider_max(int item) {
 bool settings_item_dimmed(const Settings& s, int item) {
     if (item == SETTING_VOLUME) return s.muted;
     if (item == SETTING_PITCH_RANGE) return !s.pitch_enabled;
+    if (item == SETTING_FPS_UNLOCK) return s.vsync;
+    if (item == SETTING_FPS_LIMIT) return s.vsync || !s.fps_unlock;
     return false;
 }
 
