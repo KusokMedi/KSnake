@@ -787,8 +787,12 @@ int run(int argc, char* argv[]) {
                         }
                     }
                     const int new_setting_hover = settings_at(screen_state, &pt);
+                    const bool tab_selected =
+                        new_setting_hover >= 100 &&
+                        (new_setting_hover - 100) == screen_state.settings_tab;
                     if (new_setting_hover >= 0 &&
-                        new_setting_hover != screen_state.settings_hover) {
+                        new_setting_hover != screen_state.settings_hover &&
+                        !tab_selected) {
                         audio.play(SoundId::Hover);
                     }
                     screen_state.settings_hover = new_setting_hover;
@@ -802,7 +806,8 @@ int run(int argc, char* argv[]) {
                         }
                     }
                     if (new_menu_hover >= 0 &&
-                        new_menu_hover != screen_state.menu_hover) {
+                        new_menu_hover != screen_state.menu_hover &&
+                        new_menu_hover != screen_state.menu_index) {
                         audio.play(SoundId::Hover);
                     }
                     screen_state.menu_hover = new_menu_hover;
