@@ -34,6 +34,8 @@ void test_defaults() {
     check(s.pitch_percent == SETTINGS_PITCH_DEFAULT && s.pitch_percent == 6,
           "default pitch range is 6%");
     check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
+    check(s.vsync, "default vsync is on");
+    check(!s.fps_unlock, "default fps unlock is off");
 }
 
 void test_sanitize() {
@@ -68,12 +70,15 @@ void test_roundtrip() {
     s.pitch_enabled = false;
     s.pitch_percent = 12;
     s.fullscreen_on_start = true;
+    s.vsync = false;
+    s.fps_unlock = true;
     check(save_settings(path, s), "save_settings writes custom values");
     const SettingsLoadResult r = load_settings(path);
     check(r.loaded && !r.corrupt, "saved settings load cleanly");
     const Settings& got = r.settings;
     check(got.volume == 33 && got.muted && !got.pitch_enabled &&
-              got.pitch_percent == 12 && got.fullscreen_on_start,
+              got.pitch_percent == 12 && got.fullscreen_on_start &&
+              !got.vsync && got.fps_unlock,
           "roundtrip preserves every field");
     remove_file(path);
 }
@@ -90,6 +95,8 @@ void test_partial_and_invalid_fields() {
     check(r.settings.pitch_percent == 0, "out-of-range pitch clamps on load");
     check(r.settings.pitch_enabled, "wrong-type field keeps default");
     check(!r.settings.fullscreen_on_start, "missing field keeps default");
+    check(r.settings.vsync, "missing vsync keeps default");
+    check(!r.settings.fps_unlock, "missing fps_unlock keeps default");
     remove_file(path);
 }
 

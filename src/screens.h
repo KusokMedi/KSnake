@@ -32,14 +32,20 @@ constexpr int MENU_UPDATES = 4;
 constexpr int MENU_EXIT = 5;
 constexpr int MENU_COUNT = 6;
 
-// Строки экрана Settings: 0..4 — настройки, 5 — кнопка Back.
+// Вкладки и элементы экрана Settings.
+constexpr int SETTINGS_TAB_SOUND = 0;
+constexpr int SETTINGS_TAB_VIDEO = 1;
+constexpr int SETTINGS_TAB_COUNT = 2;
+
 constexpr int SETTING_VOLUME = 0;
 constexpr int SETTING_MUTE = 1;
 constexpr int SETTING_PITCH_ENABLED = 2;
 constexpr int SETTING_PITCH_RANGE = 3;
-constexpr int SETTING_FULLSCREEN = 4;
-constexpr int SETTING_BACK = 5;
-constexpr int SETTING_COUNT = 6;
+constexpr int SETTING_VSYNC = 4;
+constexpr int SETTING_FPS_UNLOCK = 5;
+constexpr int SETTING_FULLSCREEN = 6;
+constexpr int SETTING_BACK = 7;
+constexpr int SETTING_COUNT = 8;
 
 struct MenuItem {
     const char* label;
@@ -81,10 +87,12 @@ struct ScreenState {
     int overlay_button_count = 0;
     int update_link_hover = -1;
     SDL_Rect update_link_hit = {0, 0, 0, 0};
+    int settings_tab = SETTINGS_TAB_SOUND;
     int settings_hover = -1;
     int settings_drag = -1;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
+    SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};
     SDL_Rect hint_rects[MAX_HINTS] = {};
     HintAction hint_actions[MAX_HINTS] = {};
     int hint_count = 0;
@@ -126,6 +134,7 @@ void credit_link_rects(const Ui& ui, int win_w, int win_h, SDL_Rect rects[CREDIT
 int settings_at(const ScreenState& st, const SDL_Point* pt);
 bool settings_is_slider(int item);
 int settings_slider_max(int item);
+bool settings_item_dimmed(const Settings& s, int item);
 int settings_slider_value_at(const ScreenState& st, int item, int x);
 
 void render_screen(Ui& ui, ScreenState& st, const ScreenFrame& f);

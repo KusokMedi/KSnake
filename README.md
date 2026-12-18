@@ -26,10 +26,11 @@ Read this in [Русский](README_RU.md).
   and every play gets a slight random pitch variation (~±6%) (CC0 assets from
   Kenney, played through SDL2 audio; without an audio device or sound files the
   game runs silently)
-- Settings screen: master volume 0–100% in 1% steps, mute, pitch variation
-  on/off and range 0–15%, and fullscreen-on-start; changes apply and autosave to
-  `settings.json` immediately. Change sliders and toggles by click, drag or the
-  mouse wheel; `Esc` or the `Back` button returns to the menu
+- Settings screen (Sound/Video tabs): master volume 0–100% in 1% steps, mute,
+  pitch variation on/off and range 0–15%, fullscreen-on-start, VSync and FPS
+  unlock; changes apply and autosave to `settings.json` immediately. Change
+  sliders and toggles by click, drag or the mouse wheel; `Esc` or the `Back`
+  button returns to the menu
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`

@@ -18,6 +18,8 @@ struct Settings {
     bool pitch_enabled = true;
     int pitch_percent = SETTINGS_PITCH_DEFAULT;
     bool fullscreen_on_start = false;
+    bool vsync = true;
+    bool fps_unlock = false;
 };
 
 struct SettingsLoadResult {

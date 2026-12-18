@@ -246,7 +246,25 @@ int run(int argc, char* argv[]) {
         return FPS;
     };
     int target_hz = display_refresh_hz();
-    log_event("TIMING vsync=%d refresh=%d", vsync_active ? 1 : 0, target_hz);
+    // Применяем настройку VSync из settings.json (по умолчанию включён).
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (settings.vsync != vsync_active) {
+        if (SDL_RenderSetVSync(renderer, settings.vsync ? 1 : 0) == 0) {
+            vsync_active = settings.vsync;
+        } else {
+            log_event("VSYNC set failed: %s", SDL_GetError());
+            SDL_RendererInfo rinfo2;
+            if (SDL_GetRendererInfo(renderer, &rinfo2) == 0) {
+                vsync_active = (rinfo2.flags & SDL_RENDERER_PRESENTVSYNC) != 0 &&
+                               (rinfo2.flags & SDL_RENDERER_ACCELERATED) != 0;
+            }
+        }
+    }
+#else
+    (void)settings;
+#endif
+    log_event("TIMING vsync=%d refresh=%d fps_unlock=%d", vsync_active ? 1 : 0, target_hz,
+              settings.fps_unlock ? 1 : 0);
 
     apply_window_icon(window, log_line);
 
@@ -421,6 +439,25 @@ int run(int argc, char* argv[]) {
     };
 
     uint64_t last_settings_save_fail_ms = 0;
+    uint64_t last_settings_preview_ms = 0;
+    auto apply_vsync_setting = [&]() {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        const int want = settings.vsync ? 1 : 0;
+        if (SDL_RenderSetVSync(renderer, want) == 0) {
+            vsync_active = want != 0;
+        } else {
+            SDL_RendererInfo rinfo2;
+            if (SDL_GetRendererInfo(renderer, &rinfo2) == 0) {
+                vsync_active = (rinfo2.flags & SDL_RENDERER_PRESENTVSYNC) != 0 &&
+                               (rinfo2.flags & SDL_RENDERER_ACCELERATED) != 0;
+            }
+            log_event("VSYNC set failed: %s", SDL_GetError());
+        }
+#else
+        // SDL_RenderSetVSync недоступен в старом SDL2: оставляем режим запуска.
+        (void)renderer;
+#endif
+    };
     auto apply_settings_to_audio = [&]() {
         audio.set_volume(settings.volume);
         audio.set_muted(settings.muted);
@@ -439,9 +476,17 @@ int run(int argc, char* argv[]) {
     auto settings_changed = [&](bool preview) {
         apply_settings_to_audio();
         persist_settings();
-        if (preview) audio.play(SoundId::Click);
+        if (preview) {
+            const uint64_t ticks = SDL_GetTicks64();
+            if (last_settings_preview_ms == 0 ||
+                ticks - last_settings_preview_ms >= 100) {
+                audio.play(SoundId::Click);
+                last_settings_preview_ms = ticks;
+            }
+        }
     };
     auto set_setting_from_x = [&](int item, int x) -> bool {
+        if (settings_item_dimmed(settings, item)) return false;
         const int val = settings_slider_value_at(screen_state, item, x);
         if (val < 0) return false;
         if (item == SETTING_VOLUME) {
@@ -463,6 +508,11 @@ int run(int argc, char* argv[]) {
             settings.pitch_enabled = !settings.pitch_enabled;
         } else if (item == SETTING_FULLSCREEN) {
             settings.fullscreen_on_start = !settings.fullscreen_on_start;
+        } else if (item == SETTING_VSYNC) {
+            settings.vsync = !settings.vsync;
+            apply_vsync_setting();
+        } else if (item == SETTING_FPS_UNLOCK) {
+            settings.fps_unlock = !settings.fps_unlock;
         } else {
             return;
         }
@@ -839,12 +889,20 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Settings) {
                     const int item = settings_at(screen_state, &pt);
-                    if (item == SETTING_BACK) {
+                    if (item >= 100 && item < 100 + SETTINGS_TAB_COUNT) {
+                        const int tab = item - 100;
+                        if (tab != screen_state.settings_tab) {
+                            screen_state.settings_tab = tab;
+                            screen_state.settings_drag = -1;
+                            audio.play(SoundId::Click);
+                        }
+                    } else if (item == SETTING_BACK) {
                         audio.play(SoundId::Click);
                         screen_to_menu();
                     } else if (item >= 0 && item < SETTING_BACK) {
                         if (settings_is_slider(item)) {
-                            if (SDL_PointInRect(&pt, &screen_state.settings_tracks[item])) {
+                            if (!settings_item_dimmed(settings, item) &&
+                                SDL_PointInRect(&pt, &screen_state.settings_tracks[item])) {
                                 screen_state.settings_drag = item;
                                 if (!set_setting_from_x(item, pt.x)) {
                                     audio.play(SoundId::Click);
@@ -869,14 +927,15 @@ int run(int argc, char* argv[]) {
                     SDL_Point pt{mx, my};
                     const int item = settings_at(screen_state, &pt);
                     const int dir = event.wheel.y > 0 ? 1 : -1;
-                    if (item == SETTING_VOLUME) {
+                    if (item == SETTING_VOLUME && !settings_item_dimmed(settings, item)) {
                         const int next = std::clamp(settings.volume + dir, SETTINGS_VOLUME_MIN,
                                                     SETTINGS_VOLUME_MAX);
                         if (next != settings.volume) {
                             settings.volume = next;
                             settings_changed(true);
                         }
-                    } else if (item == SETTING_PITCH_RANGE) {
+                    } else if (item == SETTING_PITCH_RANGE &&
+                               !settings_item_dimmed(settings, item)) {
                         const int next = std::clamp(settings.pitch_percent + dir,
                                                     SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
                         if (next != settings.pitch_percent) {
@@ -884,7 +943,8 @@ int run(int argc, char* argv[]) {
                             settings_changed(true);
                         }
                     } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
-                               item == SETTING_FULLSCREEN) {
+                               item == SETTING_FULLSCREEN || item == SETTING_VSYNC ||
+                               item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
                     }
                 }
@@ -1042,8 +1102,9 @@ int run(int argc, char* argv[]) {
         // поверх этого — двойная синхронизация: на 60 Гц он добавлял рывки и
         // задержку ввода, а на высокой частоте жёстко упирал цикл в 60 FPS.
         // Поэтому лимитируем кадры только когда VSync недоступен (software/dummy
-        // renderer), и то по частоте текущего монитора.
-        if (!vsync_active) {
+        // renderer), и то по частоте текущего монитора. FPS unlock отключает этот
+        // лимит (актуально при выключенном VSync).
+        if (!vsync_active && !settings.fps_unlock) {
             const double target_frame_ms = 1000.0 / static_cast<double>(target_hz);
             const double spent_ms = now_ms() - frame_begin;
             if (spent_ms < target_frame_ms) {

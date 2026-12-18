@@ -61,6 +61,10 @@ SettingsLoadResult load_settings(const std::string& path) {
         if (read_int_field(j, "pitch_percent", v)) s.pitch_percent = v;
         b = s.fullscreen_on_start;
         if (read_bool_field(j, "fullscreen_on_start", b)) s.fullscreen_on_start = b;
+        b = s.vsync;
+        if (read_bool_field(j, "vsync", b)) s.vsync = b;
+        b = s.fps_unlock;
+        if (read_bool_field(j, "fps_unlock", b)) s.fps_unlock = b;
         res.settings = sanitize_settings(s);
         res.loaded = true;
         return res;
@@ -78,6 +82,8 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["pitch_enabled"] = s.pitch_enabled;
     j["pitch_percent"] = s.pitch_percent;
     j["fullscreen_on_start"] = s.fullscreen_on_start;
+    j["vsync"] = s.vsync;
+    j["fps_unlock"] = s.fps_unlock;
     return write_text_file(path, j.dump(2) + "\n");
 }
 

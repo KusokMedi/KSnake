@@ -88,7 +88,7 @@ SDL_VIDEODRIVER=dummy tests/build/unit_update
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_settings` 26/0, `unit_util` 162/0, `unit_update` 83/0.
+`unit_settings` 30/0, `unit_util` 162/0, `unit_update` 83/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
@@ -99,8 +99,9 @@ Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
   clamping, and verifies graceful failure when sound files are absent (run it from the
   repository root).
 - `unit_settings` covers defaults (volume 75%, mute off, pitch variation on at 6%,
-  fullscreen-on-start off), clamping, save/load round-trip, partial/invalid fields,
-  corrupt or non-object JSON, and save failure to a missing directory.
+  fullscreen-on-start off, VSync on, FPS unlock off), clamping, save/load round-trip,
+  partial/invalid fields, corrupt or non-object JSON, and save failure to a missing
+  directory.
 - `unit_update` substitutes a script named `curl` early on `PATH`, so `http_get` reads
   local files instead of touching the network; it covers cache restore, the 5-minute
   freshness window, the 8-hour background cycle, poll transitions, `mark_checked` and
