@@ -29,14 +29,17 @@ Read this in [Русский](README_RU.md).
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
   pitch variation on/off and range 0–15%, fullscreen-on-start, VSync and SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
-  must stay enabled); Data tab shows stored game data and can delete score/settings data
-  (with confirmation, deleting settings returns to menu). Changes apply and autosave to
-  `settings.json` immediately. Change sliders/toggles by click, drag or the mouse wheel;
-  `Esc` or the `Back` button returns to the menu
+  must stay enabled); Data tab shows all stored game data, exports/imports data
+  (`KSnake-data-export.ksd` in your home directory, obfuscated container with integrity check),
+  and can delete score/settings/all data (with confirmation). Changes apply and autosave
+  immediately. Change sliders/toggles by click, drag or the mouse wheel; `Esc` or the
+  `Back` button returns to the menu
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
-- Best score saved to a signed JSON file and merged as a maximum across running
+- Best score and settings are stored in the game data folder as obfuscated (non-plain-text)
+  files (`scores.dat`, `settings.dat`, `update.dat`) with integrity checks; legacy 1.0-1.1.3
+  JSON data is migrated automatically. Best score is merged as a maximum across running
   instances; an unfinished run's score also counts when exiting to the menu or closing the window
 - Update check against GitHub releases: runs in the background at startup (no more than
   once every 8 hours, the result is remembered between launches) and manually from the

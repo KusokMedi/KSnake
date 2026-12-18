@@ -17,10 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
   pitch variation toggle and range 0–15%, fullscreen-on-start, VSync, and SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
-  must stay enabled); Data tab can show stored game data in a separate view and delete
-  score/settings/all data with confirmation (deleting settings/all resets settings and
-  returns to menu). Changes apply immediately, preview the click sound (replacing the
-  previous preview, 25 ms cooldown), and autosave to `settings.json`.
+  must stay enabled); Data tab can show all stored game data in a separate view,
+  export/import data (`~/KSnake-data-export.ksd`, obfuscated+checksum container),
+  and delete score/settings/all data with confirmation (deleting settings/all resets
+  settings and returns to menu). Changes apply immediately, preview the click sound
+  (replacing the previous preview, 25 ms cooldown), and autosave automatically.
+- Game data files in the data folder are stored in an obfuscated non-plain-text format
+  (`settings.dat`, `scores.dat`, `update.dat`) with legacy 1.0-1.1.3 JSON migration.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file
   Windows executable.

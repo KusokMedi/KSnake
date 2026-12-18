@@ -368,9 +368,11 @@ void test_poll_transitions() {
         }
         CHECK(u.url() == "https://ex.com/r", "html_url is captured (got \"" + u.url() + "\")");
         CHECK(u.tag() == "v2.0.0", "tag_name is captured (got \"" + u.tag() + "\")");
-        std::string cache = read_file(g_pref + "update_check.txt");
+        std::string cache_raw = read_file(g_pref + "update.dat");
+        std::string cache;
+        if (!decode_blob(cache_raw, "update_cache", cache)) cache = cache_raw;
         CHECK(cache.find(" 2.0 ") != std::string::npos,
-              "result is written to update_check.txt in the formatted form (got \"" + cache + "\")");
+              "result is written to update cache in the formatted form (got \"" + cache + "\")");
         CHECK(cache.find("Available") == std::string::npos,
               "the cache stores the numeric state, not its name");
     }
@@ -386,7 +388,7 @@ void test_poll_transitions() {
         }
         CHECK(u.state() == UpdateState::Failed, "no curl in PATH -> Failed (got state=" +
                                                     std::to_string(static_cast<int>(u.state())) + ")");
-        CHECK(read_file(g_pref + "update_check.txt").empty(),
+        CHECK(read_file(g_pref + "update.dat").empty() && read_file(g_pref + "update_check.txt").empty(),
               "Failed result is not cached (cache stays absent)");
     }
     setenv("PATH", old_path.c_str(), 1);
@@ -468,6 +470,13 @@ void test_poll_transitions() {
 }
 
 // ---------------------------------------------------------------- 4.4.5
+static std::string read_update_cache(const std::string& pref) {
+    std::string raw = read_file(pref + "update.dat");
+    std::string plain;
+    if (decode_blob(raw, "update_cache", plain)) return plain;
+    return read_file(pref + "update_check.txt");
+}
+
 void test_mark_checked() {
     // mark_checked() не должен затирать найденное обновление.
     reset_pref();
@@ -475,7 +484,7 @@ void test_mark_checked() {
     {
         UpdateChecker u(g_pref, "1.1");
         u.mark_checked();
-        std::string body = read_file(g_pref + "update_check.txt");
+        std::string body = read_update_cache(g_pref);
         CHECK(body.find(" 2.0 ") != std::string::npos,
               "mark_checked keeps the cached version (got \"" + body + "\")");
         CHECK(body.find("https://ex.com/r") != std::string::npos,
@@ -486,7 +495,7 @@ void test_mark_checked() {
     {
         UpdateChecker u(g_pref, "1.1");
         u.mark_checked();
-        std::string body = read_file(g_pref + "update_check.txt");
+        std::string body = read_update_cache(g_pref);
         CHECK(body.find(" - ") != std::string::npos,
               "mark_checked writes '-' for a missing version (got \"" + body + "\")");
     }
@@ -498,7 +507,7 @@ void test_mark_checked() {
         u.mark_checked();
         UpdateChecker v(g_pref, "1.1");
         v.restore_cached();
-        std::string body = read_file(g_pref + "update_check.txt");
+        std::string body = read_update_cache(g_pref);
         CHECK(body.find("garbage") == std::string::npos,
               "mark_checked replaces a broken cache (got \"" + body + "\")");
         CHECK(v.state() == UpdateState::Idle, "rewritten cache with '-' restores to Idle");

@@ -50,15 +50,13 @@ Settings sanitize_settings(Settings s) {
     return s;
 }
 
-SettingsLoadResult load_settings(const std::string& path) {
-    SettingsLoadResult res;
-    std::string body;
-    if (!read_text_file(path, body)) return res;
+static bool parse_settings_json(const std::string& body, Settings& out, bool& corrupt) {
+    corrupt = false;
     try {
         const json j = json::parse(body);
         if (!j.is_object()) {
-            res.corrupt = true;
-            return res;
+            corrupt = true;
+            return false;
         }
         Settings s = default_settings();
         int v = s.volume;
@@ -77,13 +75,45 @@ SettingsLoadResult load_settings(const std::string& path) {
         if (read_bool_field(j, "fps_unlock", b)) s.fps_unlock = b;
         int fps = s.fps_limit;
         if (read_int_field(j, "fps_limit", fps)) s.fps_limit = fps;
-        res.settings = sanitize_settings(s);
-        res.loaded = true;
-        return res;
+        out = sanitize_settings(s);
+        return true;
     } catch (...) {
-        res.corrupt = true;
+        corrupt = true;
+        return false;
+    }
+}
+
+SettingsLoadResult load_settings(const std::string& path) {
+    SettingsLoadResult res;
+    std::string body;
+    if (!read_text_file(path, body)) return res;
+
+    // Новый формат: обфусцированный контейнер (нечитаемый в блокноте).
+    std::string plain;
+    if (decode_blob(body, "settings", plain)) {
+        bool corrupt = false;
+        Settings s;
+        if (parse_settings_json(plain, s, corrupt)) {
+            res.settings = s;
+            res.loaded = true;
+            return res;
+        }
+        res.corrupt = corrupt;
         return res;
     }
+
+    // Совместимость со старыми версиями (1.0-1.1.3): plain JSON settings.json.
+    bool corrupt = false;
+    Settings s;
+    if (parse_settings_json(body, s, corrupt)) {
+        res.settings = s;
+        res.loaded = true;
+        // Миграция: сохраняем в новом формате рядом/по новому пути делает вызывающий код.
+        res.corrupt = false;
+        return res;
+    }
+    res.corrupt = corrupt;
+    return res;
 }
 
 bool save_settings(const std::string& path, const Settings& input) {
@@ -97,7 +127,8 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["vsync"] = s.vsync;
     j["fps_unlock"] = s.fps_unlock;
     j["fps_limit"] = s.fps_limit;
-    return write_text_file(path, j.dump(2) + "\n");
+    const std::string blob = encode_blob(j.dump(), "settings");
+    return write_text_file(path, blob);
 }
 
 }  // namespace ks

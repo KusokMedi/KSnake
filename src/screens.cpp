@@ -629,7 +629,28 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             code.push_back("      \"content\": " + nlohmann::json(content).dump());
             code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
         }
-        code.push_back("  ]");
+        code.push_back("  ],");
+        code.push_back("  \"export_file\": {");
+        {
+            const std::string ep = f.export_path ? *f.export_path : std::string();
+            std::error_code ec3;
+            const bool exists = !ep.empty() && std::filesystem::exists(ep, ec3);
+            code.push_back("    \"path\": \"" + ep + "\",");
+            code.push_back(std::string("    \"exists\": ") + (exists ? "true" : "false") + ",");
+            if (exists) {
+                const auto sz = std::filesystem::file_size(ep, ec3);
+                const unsigned long long b = ec3 ? 0ULL : static_cast<unsigned long long>(sz);
+                code.push_back("    \"size_bytes\": " + std::to_string(b) + ",");
+                std::string content;
+                const bool ok = read_text_file(ep, content);
+                if (!ok) content = "<missing/unreadable>";
+                code.push_back("    \"content\": " + nlohmann::json(content).dump());
+            } else {
+                code.push_back("    \"size_bytes\": 0,");
+                code.push_back("    \"content\": null");
+            }
+        }
+        code.push_back("  }");
         code.push_back("}");
 
         // Полный JSON для копирования.
@@ -816,7 +837,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
     const int sound_rows = 4;
     const int video_rows = 4;
-    const int data_rows = 7; // info lines/buttons area approximation
+    const int data_rows = 8; // кнопки Data (+ статус)
     int visible_rows = sound_rows;
     if (st.settings_tab == SETTINGS_TAB_VIDEO) visible_rows = video_rows;
     else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
@@ -912,7 +933,11 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         };
 
         int by = y;
-        draw_gray(SETTING_DATA_SHOW, "Show stored data", by);
+        draw_gray(SETTING_DATA_SHOW, "Show all stored data", by);
+        by += row_h + row_gap;
+        draw_gray(SETTING_DATA_EXPORT, "Export data", by);
+        by += row_h + row_gap;
+        draw_gray(SETTING_DATA_IMPORT, "Import data", by);
         by += row_h + row_gap;
 
         if (st.settings_confirm_action == 0) {
@@ -927,6 +952,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 msg = "Delete settings data and return to menu?";
             else if (st.settings_confirm_action == 3)
                 msg = "Delete ALL data and return to menu?";
+            else if (st.settings_confirm_action == 4)
+                msg = "Import data from export file and replace current data?";
             ui.render_text(ui.small(), msg, row_x + row_w / 2, by + row_h / 2, 255, 200, 120);
             by += row_h;
             const int bw2 = (row_w - ui.px(12)) / 2;
@@ -952,6 +979,11 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 150, 150, 150);
             ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
                            hn ? 235 : 200, hn ? 235 : 200, hn ? 235 : 200);
+        }
+
+        if (!st.settings_data_status.empty() && f.now < st.settings_data_status_until) {
+            ui.render_text(ui.small(), st.settings_data_status.c_str(), row_x + row_w / 2,
+                           by + row_h * 2 + ui.px(6), 180, 220, 180);
         }
 
         // Выравниваем y под общий layout (Back рисуется после блока).

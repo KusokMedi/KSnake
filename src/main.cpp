@@ -21,6 +21,8 @@
 #include <random>
 #include <string>
 
+#include <nlohmann/json.hpp>
+
 #include "audio.h"
 #include "config.h"
 #include "game.h"
@@ -37,6 +39,70 @@
 // game.cpp, отрисовка в ui.cpp/screens.cpp, проверка обновлений в update.cpp.
 namespace ks {
 namespace {
+
+bool export_game_data(const std::string& export_path, const Settings& settings, int best_score) {
+    nlohmann::json j;
+    j["type"] = "ksnake-export";
+    j["v"] = 1;
+    j["settings"] = {
+        {"volume", settings.volume},
+        {"muted", settings.muted},
+        {"pitch_enabled", settings.pitch_enabled},
+        {"pitch_percent", settings.pitch_percent},
+        {"fullscreen_on_start", settings.fullscreen_on_start},
+        {"vsync", settings.vsync},
+        {"fps_unlock", settings.fps_unlock},
+        {"fps_limit", settings.fps_limit},
+    };
+    j["best_score"] = best_score > 0 ? best_score : 0;
+    const std::string blob = encode_blob(j.dump(), "export");
+    return write_text_file(export_path, blob);
+}
+
+bool import_game_data(const std::string& export_path, Settings& out_settings, int& out_best_score) {
+    std::string body;
+    if (!read_text_file(export_path, body)) return false;
+    std::string plain;
+    if (!decode_blob(body, "export", plain)) return false;
+    try {
+        const auto j = nlohmann::json::parse(plain);
+        if (!j.is_object()) return false;
+        if (j.value("type", "") != "ksnake-export") return false;
+        if (!j.contains("settings") || !j["settings"].is_object()) return false;
+        const auto& s = j["settings"];
+        Settings ns = default_settings();
+        auto get_int = [&](const char* k, int& v) {
+            auto it = s.find(k);
+            if (it != s.end() && it->is_number()) {
+                try { v = it->get<int>(); } catch (...) {}
+            }
+        };
+        auto get_bool = [&](const char* k, bool& v) {
+            auto it = s.find(k);
+            if (it != s.end() && it->is_boolean()) v = it->get<bool>();
+        };
+        get_int("volume", ns.volume);
+        get_bool("muted", ns.muted);
+        get_bool("pitch_enabled", ns.pitch_enabled);
+        get_int("pitch_percent", ns.pitch_percent);
+        get_bool("fullscreen_on_start", ns.fullscreen_on_start);
+        get_bool("vsync", ns.vsync);
+        get_bool("fps_unlock", ns.fps_unlock);
+        get_int("fps_limit", ns.fps_limit);
+        ns = sanitize_settings(ns);
+
+        int bs = 0;
+        if (j.contains("best_score") && j["best_score"].is_number_integer()) {
+            try { bs = j["best_score"].get<int>(); } catch (...) { bs = 0; }
+        }
+        if (bs < 0) bs = 0;
+        out_settings = ns;
+        out_best_score = bs;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
 
 void open_url(const std::string& url, const std::function<void(const std::string&)>& log) {
     log("OPEN url=" + url);
@@ -167,9 +233,42 @@ int run(int argc, char* argv[]) {
     }
 
     const std::string pref_dir = user_pref_dir();
-    const std::string scores_path = pref_dir + "scores.json";
-    const std::string settings_path = pref_dir + "settings.json";
-    const SettingsLoadResult settings_load = load_settings(settings_path);
+    const std::string scores_path = pref_dir + "scores.dat";
+    const std::string legacy_scores_path = pref_dir + "scores.json";
+    const std::string settings_path = pref_dir + "settings.dat";
+    const std::string legacy_settings_path = pref_dir + "settings.json";
+    auto home_dir = []() -> std::string {
+#ifdef _WIN32
+        const char* p = std::getenv("USERPROFILE");
+        if (p && *p) return std::string(p);
+        const char* d = std::getenv("HOMEDRIVE");
+        const char* h = std::getenv("HOMEPATH");
+        if (d && h) return std::string(d) + std::string(h);
+        return std::string(".");
+#else
+        const char* p = std::getenv("HOME");
+        return (p && *p) ? std::string(p) : std::string(".");
+#endif
+    };
+    const char* path_sep =
+#ifdef _WIN32
+        "\\";
+#else
+        "/";
+#endif
+    const std::string export_path = home_dir() + path_sep + "KSnake-data-export.ksd";
+
+    SettingsLoadResult settings_load = load_settings(settings_path);
+    bool settings_migrated = false;
+    if (!settings_load.loaded && !settings_load.corrupt) {
+        SettingsLoadResult legacy = load_settings(legacy_settings_path);
+        if (legacy.loaded) {
+            settings_load = legacy;
+            settings_migrated = true;
+        } else if (legacy.corrupt) {
+            settings_load.corrupt = true;
+        }
+    }
     Settings settings = settings_load.settings;
     if (settings_load.corrupt) {
         log_event("SETTINGS corrupt, using defaults path=%s", settings_path.c_str());
@@ -177,10 +276,16 @@ int run(int argc, char* argv[]) {
         log_event("SETTINGS missing or unreadable, using defaults path=%s",
                   settings_path.c_str());
     } else {
-        log_event("SETTINGS loaded path=%s volume=%d muted=%d pitch=%d/%d fullscreen=%d",
+        log_event("SETTINGS loaded path=%s volume=%d muted=%d pitch=%d/%d fullscreen=%d%s",
                   settings_path.c_str(), settings.volume, settings.muted ? 1 : 0,
                   settings.pitch_enabled ? 1 : 0, settings.pitch_percent,
-                  settings.fullscreen_on_start ? 1 : 0);
+                  settings.fullscreen_on_start ? 1 : 0,
+                  settings_migrated ? " (migrated from legacy)" : "");
+    }
+    if (settings_migrated) {
+        if (save_settings(settings_path, settings)) {
+            remove_file(legacy_settings_path);
+        }
     }
 
     SDL_Window* window =
@@ -309,15 +414,31 @@ int run(int argc, char* argv[]) {
     ScreenState screen_state;
 
     ScoreLoadResult initial_score = load_best_score_ex(scores_path);
+    bool scores_migrated = false;
+    if (initial_score.status == ScoreLoadStatus::Missing) {
+        ScoreLoadResult legacy = load_best_score_ex(legacy_scores_path);
+        if (legacy.status == ScoreLoadStatus::Ok) {
+            initial_score = legacy;
+            scores_migrated = true;
+        }
+    }
     int best_score = initial_score.status == ScoreLoadStatus::Ok ? initial_score.score : 0;
     // Максимум, который ещё не подтверждён на диске. Хранится отдельно от
     // best_score, чтобы повторять запись даже после партии с меньшим счётом.
     int pending_best = 0;
-    log_event("BEST score=%d path=%s", best_score, scores_path.c_str());
+    log_event("BEST score=%d path=%s%s", best_score, scores_path.c_str(),
+              scores_migrated ? " (migrated from legacy)" : "");
     if (initial_score.status != ScoreLoadStatus::Ok &&
         initial_score.status != ScoreLoadStatus::Missing) {
         log_event("BEST load status=%s path=%s", score_load_status_name(initial_score.status),
                   scores_path.c_str());
+    }
+    if (scores_migrated && best_score > 0) {
+        SaveScoreResult mig = save_best_score(scores_path, best_score);
+        if (mig.confirmed) {
+            remove_file(legacy_scores_path);
+            remove_file(legacy_scores_path + ".lock");
+        }
     }
 
     UpdateChecker updates(pref_dir, app_version);
@@ -753,6 +874,7 @@ int run(int argc, char* argv[]) {
         frame.pref_dir = &pref_dir;
         frame.scores_path = &scores_path;
         frame.settings_path = &settings_path;
+        frame.export_path = &export_path;
         frame.score = game.score();
         frame.igt_ms = static_cast<Uint32>(igt_ms);
         frame.move_t = move_t;
@@ -1065,6 +1187,20 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_scroll = 0;
                         screen_state.settings_data_scroll_drag = false;
                         audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_EXPORT) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 0;
+                        if (export_game_data(export_path, settings, best_score)) {
+                            screen_state.settings_data_status = "Exported: " + export_path;
+                        } else {
+                            screen_state.settings_data_status = "Export failed: " + export_path;
+                        }
+                        screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
+                        audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_IMPORT) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 4;
+                        audio.play(SoundId::Click);
                     } else if (item == SETTING_DATA_DELETE_SCORES) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 1;
@@ -1087,11 +1223,14 @@ int run(int argc, char* argv[]) {
                         if (action == 1) {
                             remove_file(scores_path);
                             remove_file(scores_path + ".lock");
+                            remove_file(legacy_scores_path);
+                            remove_file(legacy_scores_path + ".lock");
                             best_score = 0;
                             pending_best = 0;
                             log_event("DATA deleted scores");
                         } else if (action == 2) {
                             remove_file(settings_path);
+                            remove_file(legacy_settings_path);
                             settings = default_settings();
                             apply_settings_to_audio();
                             apply_vsync_setting();
@@ -1100,8 +1239,13 @@ int run(int argc, char* argv[]) {
                         } else if (action == 3) {
                             remove_file(scores_path);
                             remove_file(scores_path + ".lock");
+                            remove_file(legacy_scores_path);
+                            remove_file(legacy_scores_path + ".lock");
                             remove_file(settings_path);
+                            remove_file(legacy_settings_path);
+                            remove_file(pref_dir + "update.dat");
                             remove_file(pref_dir + "update_check.txt");
+                            remove_file(export_path);
                             best_score = 0;
                             pending_best = 0;
                             settings = default_settings();
@@ -1109,6 +1253,36 @@ int run(int argc, char* argv[]) {
                             apply_vsync_setting();
                             log_event("DATA deleted all -> defaults");
                             screen_to_menu();
+                        } else if (action == 4) {
+                            Settings imported_settings = default_settings();
+                            int imported_score = 0;
+                            if (import_game_data(export_path, imported_settings, imported_score)) {
+                                settings = imported_settings;
+                                save_settings(settings_path, settings);
+                                remove_file(legacy_settings_path);
+                                apply_settings_to_audio();
+                                apply_vsync_setting();
+                                if (imported_score > 0) {
+                                    save_best_score(scores_path, imported_score);
+                                    remove_file(legacy_scores_path);
+                                    remove_file(legacy_scores_path + ".lock");
+                                } else {
+                                    remove_file(scores_path);
+                                    remove_file(scores_path + ".lock");
+                                    remove_file(legacy_scores_path);
+                                    remove_file(legacy_scores_path + ".lock");
+                                }
+                                best_score = imported_score > 0 ? imported_score : 0;
+                                pending_best = 0;
+                                screen_state.settings_data_status = "Imported: " + export_path;
+                                screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
+                                log_event("DATA imported from %s", export_path.c_str());
+                                screen_to_menu();
+                            } else {
+                                screen_state.settings_data_status = "Import failed: " + export_path;
+                                screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
+                                log_event("DATA import failed path=%s", export_path.c_str());
+                            }
                         }
                     } else if (item >= 0 && item < SETTING_COUNT) {
                         stop_fps_input(true);

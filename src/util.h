@@ -16,6 +16,11 @@ void set_process_name(const char* name);
 // Подпись scores.json: защищает рекорд от подмены файла, но не от его удаления.
 uint32_t fnv1a(const std::string& s);
 
+// Обфускация данных игры на диске (не криптостойкая защита, а защита от
+// casual-правки в блокноте). Формат: magic + payload + checksum.
+std::string encode_blob(const std::string& plain, const std::string& context);
+bool decode_blob(const std::string& blob, const std::string& context, std::string& plain);
+
 // Версия — до четырёх числовых частей: "1", "1.0", "v1.0.2", "1.1.2.1"
 // (четвёртая часть — номер сборки/хотфикса, как FILEVERSION в Windows).
 // Дальше четвёртой части номера не бывает, лишние игнорируются. Отдельный тип,

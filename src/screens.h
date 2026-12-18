@@ -47,13 +47,15 @@ constexpr int SETTING_FPS_UNLOCK = 5;
 constexpr int SETTING_FPS_LIMIT = 6;
 constexpr int SETTING_FULLSCREEN = 7;
 constexpr int SETTING_DATA_SHOW = 8;
-constexpr int SETTING_DATA_DELETE_SCORES = 9;
-constexpr int SETTING_DATA_DELETE_SETTINGS = 10;
-constexpr int SETTING_DATA_DELETE_ALL = 11;
-constexpr int SETTING_DATA_CONFIRM_YES = 12;
-constexpr int SETTING_DATA_CONFIRM_NO = 13;
-constexpr int SETTING_BACK = 14;
-constexpr int SETTING_COUNT = 15;
+constexpr int SETTING_DATA_EXPORT = 9;
+constexpr int SETTING_DATA_IMPORT = 10;
+constexpr int SETTING_DATA_DELETE_SCORES = 11;
+constexpr int SETTING_DATA_DELETE_SETTINGS = 12;
+constexpr int SETTING_DATA_DELETE_ALL = 13;
+constexpr int SETTING_DATA_CONFIRM_YES = 14;
+constexpr int SETTING_DATA_CONFIRM_NO = 15;
+constexpr int SETTING_BACK = 16;
+constexpr int SETTING_COUNT = 17;
 
 struct MenuItem {
     const char* label;
@@ -101,7 +103,7 @@ struct ScreenState {
     bool settings_fps_input_active = false;
     std::string settings_fps_input;
     uint64_t settings_fps_inf_at_ms = 0;
-    int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings
+    int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings, 3=delete all, 4=import
     bool settings_data_popup = false;
     int settings_data_scroll = 0;
     int settings_data_scroll_max = 0;
@@ -118,6 +120,8 @@ struct ScreenState {
     bool settings_data_copied = false;
     Uint32 settings_data_copied_start = 0;
     Uint32 settings_data_copied_until = 0;
+    std::string settings_data_status;
+    Uint32 settings_data_status_until = 0;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};
@@ -137,6 +141,7 @@ struct ScreenFrame {
     const std::string* pref_dir = nullptr;
     const std::string* scores_path = nullptr;
     const std::string* settings_path = nullptr;
+    const std::string* export_path = nullptr;
     int score = 0;
     Uint32 igt_ms = 0;
     int best_score = 0;

@@ -293,4 +293,92 @@ bool spawn_detached(const std::vector<std::string>& args) {
     return spawn(args, false, nullptr);
 }
 
+namespace {
+
+uint32_t mix32(uint32_t x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+void append_u32_le(std::string& out, uint32_t v) {
+    out.push_back(static_cast<char>(v & 0xffu));
+    out.push_back(static_cast<char>((v >> 8) & 0xffu));
+    out.push_back(static_cast<char>((v >> 16) & 0xffu));
+    out.push_back(static_cast<char>((v >> 24) & 0xffu));
+}
+
+bool read_u32_le(const std::string& s, size_t off, uint32_t& v) {
+    if (off + 4 > s.size()) return false;
+    v = static_cast<uint32_t>(static_cast<unsigned char>(s[off])) |
+        (static_cast<uint32_t>(static_cast<unsigned char>(s[off + 1])) << 8) |
+        (static_cast<uint32_t>(static_cast<unsigned char>(s[off + 2])) << 16) |
+        (static_cast<uint32_t>(static_cast<unsigned char>(s[off + 3])) << 24);
+    return true;
+}
+
+uint32_t blob_seed(const std::string& context) {
+    return fnv1a(std::string("KSnake::blob::v1::") + context);
+}
+
+std::string make_keystream(uint32_t seed, size_t n) {
+    std::string out;
+    out.resize(n);
+    uint32_t x = seed ? seed : 0xA53C9E21u;
+    for (size_t i = 0; i < n; ++i) {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        uint32_t b = x ^ mix32(seed + static_cast<uint32_t>(i * 2654435761u));
+        out[i] = static_cast<char>(static_cast<unsigned char>(b & 0xffu));
+    }
+    return out;
+}
+
+uint32_t blob_checksum(const std::string& plain, const std::string& context) {
+    return fnv1a(plain + "\n--\n" + context + "\n--\nKSD1");
+}
+
+}  // namespace
+
+std::string encode_blob(const std::string& plain, const std::string& context) {
+    static const char kMagic[4] = {'K', 'S', 'D', '1'};
+    const uint32_t seed = blob_seed(context);
+    const std::string ks = make_keystream(seed, plain.size());
+    std::string payload;
+    payload.resize(plain.size());
+    for (size_t i = 0; i < plain.size(); ++i) {
+        payload[i] = static_cast<char>(static_cast<unsigned char>(plain[i]) ^
+                                       static_cast<unsigned char>(ks[i]));
+    }
+    std::string out;
+    out.append(kMagic, 4);
+    append_u32_le(out, static_cast<uint32_t>(plain.size()));
+    append_u32_le(out, blob_checksum(plain, context));
+    out += payload;
+    return out;
+}
+
+bool decode_blob(const std::string& blob, const std::string& context, std::string& plain) {
+    if (blob.size() < 12) return false;
+    if (!(blob[0] == 'K' && blob[1] == 'S' && blob[2] == 'D' && blob[3] == '1')) return false;
+    uint32_t size = 0;
+    uint32_t sum = 0;
+    if (!read_u32_le(blob, 4, size)) return false;
+    if (!read_u32_le(blob, 8, sum)) return false;
+    if (blob.size() != 12 + static_cast<size_t>(size)) return false;
+    const uint32_t seed = blob_seed(context);
+    const std::string ks = make_keystream(seed, size);
+    plain.clear();
+    plain.resize(size);
+    for (size_t i = 0; i < size; ++i) {
+        plain[i] = static_cast<char>(static_cast<unsigned char>(blob[12 + i]) ^
+                                     static_cast<unsigned char>(ks[i]));
+    }
+    return blob_checksum(plain, context) == sum;
+}
+
 }  // namespace ks

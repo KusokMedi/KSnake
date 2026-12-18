@@ -144,6 +144,30 @@ void test_save_failure() {
     check(!save_settings(path, default_settings()), "save to missing directory fails");
 }
 
+void test_encrypted_and_legacy() {
+    const std::string path = tmp_path("encrypted.dat");
+    Settings s = default_settings();
+    s.volume = 42;
+    s.muted = true;
+    check(save_settings(path, s), "save_settings writes encrypted settings");
+    std::string raw;
+    check(read_text_file(path, raw), "encrypted settings file readable as bytes");
+    check(raw.find("\"volume\"") == std::string::npos, "saved settings are not plain JSON text");
+    const SettingsLoadResult loaded = load_settings(path);
+    check(loaded.loaded && loaded.settings.volume == 42 && loaded.settings.muted,
+          "encrypted settings roundtrip works");
+
+    // Совместимость со старыми версиями (plain JSON).
+    const std::string legacy = tmp_path("legacy.json");
+    check(write_text_file(legacy, "{\"volume\": 77, \"muted\": false, \"pitch_percent\": 9}"),
+          "write legacy plain settings");
+    const SettingsLoadResult lr = load_settings(legacy);
+    check(lr.loaded && !lr.corrupt && lr.settings.volume == 77 && lr.settings.pitch_percent == 9,
+          "legacy plain settings.json is accepted for migration");
+    remove_file(path);
+    remove_file(legacy);
+}
+
 }  // namespace
 
 int main() {
@@ -154,6 +178,7 @@ int main() {
     test_partial_and_invalid_fields();
     test_corrupt();
     test_save_failure();
+    test_encrypted_and_legacy();
 
     std::printf("\nunit_settings: pass=%d fail=%d\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
