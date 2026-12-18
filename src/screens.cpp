@@ -674,6 +674,16 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 std::string content;
                 const bool ok = read_text_file(path, content);
                 if (!ok) content = "<missing/unreadable>";
+                {
+                    std::string safe;
+                    safe.reserve(content.size());
+                    for (unsigned char c : content) {
+                        if (c == '\0') { safe += "\\0"; continue; }
+                        if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
+                        else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
+                    }
+                    content = safe;
+                }
                 code.push_back("    {");
                 code.push_back("      \"name\": " + nlohmann::json(name).dump() + ",");
                 code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
@@ -695,6 +705,16 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                     std::string content;
                     const bool ok = read_text_file(ep, content);
                     if (!ok) content = "<missing/unreadable>";
+                    {
+                        std::string safe;
+                        safe.reserve(content.size());
+                        for (unsigned char c : content) {
+                            if (c == '\0') { safe += "\\0"; continue; }
+                            if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
+                            else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
+                        }
+                        content = safe;
+                    }
                     push_json_block("    ", "content", content, false);
                 } else {
                     code.push_back("    \"size_bytes\": 0,");
@@ -886,7 +906,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int line_w = 0, line_h = 0;
     text_size(ui.small(), "Ag", line_w, line_h);
 
-    const int pad = ui.px(24);
+    int pad = ui.px(24);
     int title_gap = ui.px(12);
     int tab_h = ui.px(36);
     int tab_gap = ui.px(14);
@@ -905,21 +925,28 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     // Высота панели по текущей вкладке (чтобы Sound/Video не сжимались из-за Data).
     auto content_height = [&]() {
         return title_h + title_gap + tab_h + tab_gap +
-               visible_rows * row_h + (visible_rows - 1) * row_gap +
+               visible_rows * row_h + std::max(0, visible_rows - 1) * row_gap +
                back_gap + back_h;
     };
     const int avail_content = win_h - ui.px(16) - 2 * pad;
     if (avail_content > 0 && content_height() > avail_content) {
-        const double k = static_cast<double>(avail_content) / content_height();
-        title_gap = std::max(1, static_cast<int>(title_gap * k));
-        tab_h = std::max(ui.px(24), static_cast<int>(tab_h * k));
-        tab_gap = std::max(1, static_cast<int>(tab_gap * k));
-        row_h = std::max(ui.px(24), static_cast<int>(row_h * k));
-        row_gap = std::max(1, static_cast<int>(row_gap * k));
-        back_gap = std::max(1, static_cast<int>(back_gap * k));
-        back_h = std::max(ui.px(28), static_cast<int>(back_h * k));
+        // Сначала ужимаем зазоры, потом элементы — без пропорционального "сжатия всего".
+        int deficit = content_height() - avail_content;
+        auto shrink = [&](int& v, int min_v) {
+            const int take = std::min(deficit, std::max(0, v - min_v));
+            v -= take;
+            deficit -= take;
+        };
+        shrink(title_gap, ui.px(4));
+        shrink(tab_gap, ui.px(4));
+        shrink(row_gap, ui.px(2));
+        shrink(back_gap, ui.px(6));
+        shrink(tab_h, ui.px(28));
+        shrink(back_h, ui.px(30));
+        shrink(row_h, ui.px(30));
     }
-    const int content_h = content_height();
+    int content_h = content_height();
+    if (content_h > avail_content && avail_content > 0) content_h = avail_content;
     const int pw = std::max(1, std::min(ui.px(560), win_w - ui.px(16)));
     const int ph = std::max(1, std::min(content_h + 2 * pad, win_h - ui.px(16)));
     const int panel_x = cx - pw / 2;
@@ -991,20 +1018,49 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                            hover ? 255 : 231, hover ? 120 : 90, hover ? 120 : 90);
         };
 
-        int by = y;
-        draw_gray(SETTING_DATA_SHOW, "Show all stored data", by);
-        by += row_h + row_gap;
-        draw_gray(SETTING_DATA_EXPORT, "Export data", by);
-        by += row_h + row_gap;
-        draw_gray(SETTING_DATA_IMPORT, "Import data", by);
-        by += row_h + row_gap;
+        const int back_y_pos = panel_top + ph - pad - back_h;
+        const int content_top = y;
+        const int content_bottom = back_y_pos - ui.px(4);
+        const int slot_h = row_h + row_gap;
+        const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
+        const int visible_slots = std::max(1, (content_bottom - content_top + row_gap) / std::max(1, slot_h));
+        const int max_scroll = std::max(0, total_slots - visible_slots);
+        if (st.settings_scroll > max_scroll) st.settings_scroll = max_scroll;
+        if (st.settings_scroll < 0) st.settings_scroll = 0;
+
+        auto slot_visible = [&](int slot) -> bool {
+            const int sy = content_top + (slot - st.settings_scroll) * slot_h;
+            return sy + row_h > content_top - 1 && sy < content_bottom;
+        };
+        auto slot_y = [&](int slot) -> int {
+            return content_top + (slot - st.settings_scroll) * slot_h;
+        };
+
+        // Сбрасываем rects data-кнопок (на случай прокрутки/переключения режима).
+        st.settings_rects[SETTING_DATA_SHOW] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_EXPORT] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_IMPORT] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_DELETE_SCORES] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_DELETE_SETTINGS] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_DELETE_ALL] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_CONFIRM_YES] = {0,0,0,0};
+        st.settings_rects[SETTING_DATA_CONFIRM_NO] = {0,0,0,0};
+
+        int slot = 0;
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_SHOW, "Show all stored data", slot_y(slot));
+        slot++;
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_EXPORT, "Export data", slot_y(slot));
+        slot++;
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_IMPORT, "Import data", slot_y(slot));
+        slot++;
 
         if (st.settings_confirm_action == 0) {
-            draw_gray(SETTING_DATA_DELETE_SCORES, "Delete score data", by);
-            by += row_h + row_gap;
-            draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", by);
-            by += row_h + row_gap;
-            draw_red(SETTING_DATA_DELETE_ALL, "Delete all data", by);
+            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SCORES, "Delete score data", slot_y(slot));
+            slot++;
+            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", slot_y(slot));
+            slot++;
+            if (slot_visible(slot)) draw_red(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
+            slot++;
         } else {
             const char* msg = "Delete score data? This cannot be undone.";
             if (st.settings_confirm_action == 2)
@@ -1013,36 +1069,56 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 msg = "Delete ALL data and return to menu?";
             else if (st.settings_confirm_action == 4)
                 msg = "Import data from export file and replace current data?";
-            ui.render_text(ui.small(), msg, row_x + row_w / 2, by + row_h / 2, 255, 200, 120);
-            by += row_h;
-            const int bw2 = (row_w - ui.px(12)) / 2;
-            SDL_Rect yes_r{row_x, by, bw2, row_h};
-            SDL_Rect no_r{row_x + bw2 + ui.px(12), by, bw2, row_h};
-            st.settings_rects[SETTING_DATA_CONFIRM_YES] = yes_r;
-            st.settings_rects[SETTING_DATA_CONFIRM_NO] = no_r;
-            const bool hy = st.settings_hover == SETTING_DATA_CONFIRM_YES;
-            const bool hn = st.settings_hover == SETTING_DATA_CONFIRM_NO;
-            const bool yes_red = (st.settings_confirm_action == 3);
-            if (yes_red) {
-                ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 130 : 60, hy ? 40 : 24, hy ? 40 : 24);
-                if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 120, 120);
-                ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
-                               hy ? 255 : 231, hy ? 120 : 90, hy ? 120 : 90);
-            } else {
-                ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 62 : 42, hy ? 62 : 42, hy ? 62 : 42);
-                if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 150, 150, 150);
-                ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
-                               hy ? 235 : 200, hy ? 235 : 200, hy ? 235 : 200);
+            if (slot_visible(slot)) {
+                const int yy = slot_y(slot);
+                ui.render_text(ui.small(), msg, row_x + row_w / 2, yy + row_h / 2, 255, 200, 120);
             }
-            ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 62 : 42, hn ? 62 : 42, hn ? 62 : 42);
-            if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 150, 150, 150);
-            ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
-                           hn ? 235 : 200, hn ? 235 : 200, hn ? 235 : 200);
+            slot++;
+            if (slot_visible(slot)) {
+                const int yy = slot_y(slot);
+                const int bw2 = (row_w - ui.px(12)) / 2;
+                SDL_Rect yes_r{row_x, yy, bw2, row_h};
+                SDL_Rect no_r{row_x + bw2 + ui.px(12), yy, bw2, row_h};
+                st.settings_rects[SETTING_DATA_CONFIRM_YES] = yes_r;
+                st.settings_rects[SETTING_DATA_CONFIRM_NO] = no_r;
+                const bool hy = st.settings_hover == SETTING_DATA_CONFIRM_YES;
+                const bool hn = st.settings_hover == SETTING_DATA_CONFIRM_NO;
+                const bool yes_red = (st.settings_confirm_action == 3);
+                if (yes_red) {
+                    ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 130 : 60, hy ? 40 : 24, hy ? 40 : 24);
+                    if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 120, 120);
+                    ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
+                                   hy ? 255 : 231, hy ? 120 : 90, hy ? 120 : 90);
+                } else {
+                    ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 62 : 42, hy ? 62 : 42, hy ? 62 : 42);
+                    if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 150, 150, 150);
+                    ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
+                                   hy ? 235 : 200, hy ? 235 : 200, hy ? 235 : 200);
+                }
+                ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 62 : 42, hn ? 62 : 42, hn ? 62 : 42);
+                if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 150, 150, 150);
+                ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
+                               hn ? 235 : 200, hn ? 235 : 200, hn ? 235 : 200);
+            }
+            slot++;
         }
 
         if (!st.settings_data_status.empty() && f.now < st.settings_data_status_until) {
-            ui.render_text(ui.small(), st.settings_data_status.c_str(), row_x + row_w / 2,
-                           by + row_h * 2 + ui.px(6), 180, 220, 180);
+            if (slot_visible(slot)) {
+                ui.render_text(ui.small(), st.settings_data_status.c_str(), row_x + row_w / 2,
+                               slot_y(slot) + row_h / 2, 180, 220, 180);
+            }
+        }
+
+        // Простой индикатор скролла.
+        if (max_scroll > 0) {
+            const int bar_x = panel_x + pw - ui.px(10);
+            const int bar_y = content_top;
+            const int bar_h = std::max(1, content_bottom - content_top);
+            const int thumb_h = std::max(ui.px(16), bar_h * visible_slots / std::max(1, total_slots));
+            const int thumb_y = bar_y + (bar_h - thumb_h) * st.settings_scroll / max_scroll;
+            ui.fill_rect(bar_x, bar_y, ui.px(6), bar_h, 45, 45, 45);
+            ui.fill_rect(bar_x, thumb_y, ui.px(6), thumb_h, 140, 140, 140);
         }
 
         // Выравниваем y под общий layout (Back рисуется после блока).

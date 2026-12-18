@@ -833,6 +833,7 @@ int run(int argc, char* argv[]) {
             screen_state.screen = Screen::Settings;
             screen_state.settings_hover = -1;
             screen_state.settings_drag = -1;
+            screen_state.settings_scroll = 0;
             screen_state.settings_confirm_action = 0;
         } else if (index == MENU_CREDITS) {
             screen_state.screen = Screen::Credits;
@@ -1172,6 +1173,7 @@ int run(int argc, char* argv[]) {
                         if (tab != screen_state.settings_tab) {
                             screen_state.settings_tab = tab;
                             screen_state.settings_drag = -1;
+                            screen_state.settings_scroll = 0;
                             screen_state.settings_confirm_action = 0;
                             screen_state.settings_data_popup = false;
                             audio.play(SoundId::Click);
@@ -1366,7 +1368,9 @@ int run(int argc, char* argv[]) {
                     SDL_Point pt{mx, my};
                     const int item = settings_at(screen_state, &pt);
                     const int dir = event.wheel.y > 0 ? 1 : -1;
-                    if (item == SETTING_VOLUME && !settings_item_dimmed(settings, item)) {
+                    if (screen_state.settings_tab == SETTINGS_TAB_DATA) {
+                        screen_state.settings_scroll = std::max(0, screen_state.settings_scroll - dir);
+                    } else if (item == SETTING_VOLUME && !settings_item_dimmed(settings, item)) {
                         const int next = std::clamp(settings.volume + dir, SETTINGS_VOLUME_MIN,
                                                     SETTINGS_VOLUME_MAX);
                         if (next != settings.volume) {

@@ -100,6 +100,7 @@ struct ScreenState {
     int settings_tab = SETTINGS_TAB_SOUND;
     int settings_hover = -1;
     int settings_drag = -1;
+    int settings_scroll = 0;
     bool settings_fps_input_active = false;
     std::string settings_fps_input;
     uint64_t settings_fps_inf_at_ms = 0;
