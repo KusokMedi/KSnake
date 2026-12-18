@@ -540,9 +540,13 @@ int run(int argc, char* argv[]) {
             }
             apply_vsync_setting();
         } else if (item == SETTING_FPS_UNLOCK) {
-            if (settings.vsync) return; // нельзя включить, пока включён VSync
             settings.fps_unlock = !settings.fps_unlock;
-            if (!settings.fps_unlock) stop_fps_input(false);
+            if (settings.fps_unlock) {
+                settings.vsync = false;
+                apply_vsync_setting();
+            } else {
+                stop_fps_input(false);
+            }
         } else {
             return;
         }

@@ -1037,8 +1037,7 @@ int settings_slider_max(int item) {
 bool settings_item_dimmed(const Settings& s, int item) {
     if (item == SETTING_VOLUME) return s.muted;
     if (item == SETTING_PITCH_RANGE) return !s.pitch_enabled;
-    if (item == SETTING_FPS_UNLOCK) return s.vsync;
-    if (item == SETTING_FPS_LIMIT) return s.vsync || !s.fps_unlock;
+    if (item == SETTING_FPS_LIMIT) return !s.fps_unlock;
     return false;
 }
 
