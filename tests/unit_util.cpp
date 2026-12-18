@@ -2,6 +2,7 @@
 // Требует SDL2 (storage/version используют SDL_GetPrefPath/SDL_GetBasePath).
 // Сборка и запуск: см. docs/TESTING.md (раздел 3).
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -332,6 +333,20 @@ void test_scores_json() {
         CHECK(v == s, "save/load round trip for " + std::to_string(s) + " (got " +
                           std::to_string(v) + ")");
     }
+    // Запись — это максимум с уже лежащим на диске: меньший счёт не понижает
+    // рекорд, а результат сообщает подтверждённое значение.
+    remove_file(p);
+    {
+        SaveScoreResult r = save_best_score(p, 42);
+        CHECK(r.confirmed && r.wrote && r.best == 42, "save 42 writes confirmed record");
+        r = save_best_score(p, 7);
+        CHECK(r.confirmed && !r.wrote && r.best == 42,
+              "save lower 7 keeps 42 and reports confirmed best");
+        CHECK(load_best_score(p) == 42, "disk still 42 after lower save");
+        r = save_best_score(p, 50);
+        CHECK(r.confirmed && r.wrote && r.best == 50, "save higher 50 writes and reports 50");
+        CHECK(load_best_score(p) == 50, "disk is 50 after higher save");
+    }
     // Лишнее поле ломает подпись (она считается по всему payload) — не баг,
     // но фиксируем поведение.
     remove_file(p);
@@ -401,10 +416,67 @@ void test_scores_json() {
     remove_file(p);
 }
 
+// Различение состояний чтения и сохранность рекорда при ошибках доступа.
+void test_score_load_statuses() {
+    const std::string p = tmp_path("statuses.json");
+    remove_file(p);
+    CHECK(load_best_score_ex(p).status == ScoreLoadStatus::Missing, "missing file -> Missing");
+
+    write_file(p, "{broken");
+    CHECK(load_best_score_ex(p).status == ScoreLoadStatus::Corrupt, "broken json -> Corrupt");
+
+    save_best_score(p, 8);
+    ScoreLoadResult ok = load_best_score_ex(p);
+    CHECK(ok.status == ScoreLoadStatus::Ok && ok.score == 8, "valid file -> Ok score 8");
+
+    // Повреждённый файл заменяется валидным при новом рекорде.
+    write_file(p, "{broken");
+    SaveScoreResult r = save_best_score(p, 3);
+    CHECK(r.confirmed && r.wrote && r.best == 3 && load_best_score(p) == 3,
+          "corrupt file is replaced by valid new record");
+
+    // Ошибка чтения не даёт затереть неизвестное значение на диске.
+    save_best_score(p, 8);
+    ::chmod(p.c_str(), 0);
+    CHECK(load_best_score_ex(p).status == ScoreLoadStatus::IoError, "unreadable file -> IoError");
+    r = save_best_score(p, 3);
+    CHECK(!r.confirmed, "save under read error is not confirmed");
+    CHECK(load_best_score_ex(p).status == ScoreLoadStatus::IoError,
+          "file untouched by blocked save");
+    ::chmod(p.c_str(), 0644);
+    CHECK(load_best_score(p) == 8, "record 8 survives failed read and blocked write");
+    remove_file(p);
+}
+
+// Два экземпляра с устаревшим значением не понижают рекорд, а параллельные
+// процессы в итоге оставляют максимум и целый файл.
+void test_score_merge_across_processes() {
+    const std::string p = tmp_path("concurrent.json");
+    remove_file(p);
+    save_best_score(p, 2);
+    save_best_score(p, 8);
+    save_best_score(p, 4);
+    CHECK(load_best_score(p) == 8, "stale writer with 4 keeps record 8");
+
+    pid_t pids[3] = {0, 0, 0};
+    for (int i = 0; i < 3; ++i) {
+        const pid_t pid = fork();
+        if (pid == 0) {
+            for (int v = 1; v <= 12; ++v) save_best_score(p, v + i * 10);
+            _exit(0);
+        }
+        pids[i] = pid;
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (pids[i] > 0) waitpid(pids[i], nullptr, 0);
+    }
+    CHECK(load_best_score(p) == 32, "concurrent processes settle on max 32");
+    remove_file(p);
+}
+
 // ---------------------------------------------------------------- 4.3.5
 void test_atomicity_and_pref_dir() {
-    // save_best_score пишет прямо в целевой файл (без tmp+rename): обрыв
-    // на середине оставит невалидный JSON. Рядом tmp-файла не появляется.
+    // После успешной записи временный .tmp не остаётся, файл читается.
     const std::string p = tmp_path("atomic.json");
     remove_file(p);
     save_best_score(p, 123);
@@ -574,6 +646,8 @@ int main(int argc, char** argv) {
     test_trim_str();
     test_version_file();
     test_scores_json();
+    test_score_load_statuses();
+    test_score_merge_across_processes();
     test_atomicity_and_pref_dir();
     test_pref_dir();
     test_pref_dir_subprocess();

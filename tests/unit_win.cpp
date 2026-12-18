@@ -65,25 +65,39 @@ void test_scores() {
     const std::string path = under("scores.json");
 
     remove_file(path);
+    check(load_best_score_ex(path).status == ScoreLoadStatus::Missing, "missing file -> Missing");
     check(load_best_score(path) == 0, "missing file -> 0");
 
-    save_best_score(path, 42);
-    check(load_best_score(path) == 42, "round-trip 42");
+    SaveScoreResult r = save_best_score(path, 42);
+    check(r.confirmed && r.wrote && r.best == 42 && load_best_score(path) == 42,
+          "round-trip 42");
 
-    save_best_score(path, 7);
-    check(load_best_score(path) == 7, "overwrite with a lower value");
+    r = save_best_score(path, 7);
+    check(r.confirmed && !r.wrote && r.best == 42 && load_best_score(path) == 42,
+          "lower value 7 does not lower record 42");
+
+    r = save_best_score(path, 50);
+    check(r.confirmed && r.wrote && r.best == 50 && load_best_score(path) == 50,
+          "higher value 50 replaces 42");
 
     const std::wstring wpath = utf8_to_wide(path);
     SetFileAttributesW(wpath.c_str(), FILE_ATTRIBUTE_READONLY);
-    save_best_score(path, 500);
-    check(load_best_score(path) == 7, "read-only target keeps the old score");
+    r = save_best_score(path, 500);
+    check(!r.confirmed && load_best_score(path) == 50, "read-only target keeps the old score");
     SetFileAttributesW(wpath.c_str(), FILE_ATTRIBUTE_NORMAL);
 
     write_text_file(path, "not json at all");
+    check(load_best_score_ex(path).status == ScoreLoadStatus::Corrupt,
+          "malformed file -> Corrupt");
     check(load_best_score(path) == 0, "malformed file -> 0");
 
     write_text_file(path, "{\"best_score\": 11, \"sign\": \"deadbeef\"}");
     check(load_best_score(path) == 0, "tampered sign -> 0");
+
+    // Повреждённый файл заменяется валидным при новом рекорде.
+    r = save_best_score(path, 60);
+    check(r.confirmed && r.wrote && r.best == 60 && load_best_score(path) == 60,
+          "corrupt file is replaced by valid new record");
 
     remove_file(path);
 }

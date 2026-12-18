@@ -72,7 +72,7 @@ SDL_VIDEODRIVER=dummy tests/build/unit_util
 SDL_VIDEODRIVER=dummy tests/build/unit_update
 ```
 
-Observed results with the current sources: `unit_game` 103/0, `unit_util` 147/0,
+Observed results with the current sources: `unit_game` 103/0, `unit_util` 162/0,
 `unit_update` 83/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
@@ -83,8 +83,10 @@ Observed results with the current sources: `unit_game` 103/0, `unit_util` 147/0,
   freshness window, the 8-hour background cycle, poll transitions, `mark_checked` and
   the glow animation.
 - `unit_util` covers `parse_version`, `format_version`, `compare_versions`, `fnv1a`,
-  `trim_str`, version-file loading and the signed `scores.json` format, and runs
-  sub-process checks for the preference directory. Version checks include four-part
+  `trim_str`, version-file loading, the signed `scores.json` format, score-load
+  statuses (`Ok`/`Missing`/`IoError`/`Corrupt`), merge-max saving (lower scores do not
+  lower the record), concurrent multi-process saves, and sub-process checks for the
+  preference directory. Version checks include four-part
   numbers (`1.1.2.1`): parsing keeps the fourth part, formatting round-trips it, and
   comparison orders `1.1.2 < 1.1.2.1 < 1.1.3`.
 
