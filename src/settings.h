@@ -13,6 +13,7 @@ constexpr int SETTINGS_PITCH_DEFAULT = 6;
 constexpr int SETTINGS_FPS_LIMIT_MIN = 10;
 constexpr int SETTINGS_FPS_LIMIT_MAX = 10000;
 constexpr int SETTINGS_FPS_LIMIT_DEFAULT = 300;
+constexpr int SETTINGS_FPS_LIMIT_UNLIMITED = 0; // без лимита (∞)
 
 // Пользовательские настройки, сохраняются в settings.json в каталоге игры.
 struct Settings {

@@ -37,7 +37,10 @@ Settings default_settings() { return Settings{}; }
 Settings sanitize_settings(Settings s) {
     s.volume = std::clamp(s.volume, SETTINGS_VOLUME_MIN, SETTINGS_VOLUME_MAX);
     s.pitch_percent = std::clamp(s.pitch_percent, SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
-    s.fps_limit = std::clamp(s.fps_limit, SETTINGS_FPS_LIMIT_MIN, SETTINGS_FPS_LIMIT_MAX);
+    if (s.fps_limit != SETTINGS_FPS_LIMIT_UNLIMITED) {
+        if (s.fps_limit < SETTINGS_FPS_LIMIT_MIN) s.fps_limit = SETTINGS_FPS_LIMIT_MIN;
+        if (s.fps_limit > SETTINGS_FPS_LIMIT_MAX) s.fps_limit = SETTINGS_FPS_LIMIT_UNLIMITED;
+    }
     // VSync и SCFL взаимоисключающие, и один режим должен быть включён.
     if (s.vsync) {
         s.fps_unlock = false;

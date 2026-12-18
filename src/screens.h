@@ -93,6 +93,7 @@ struct ScreenState {
     int settings_drag = -1;
     bool settings_fps_input_active = false;
     std::string settings_fps_input;
+    uint64_t settings_fps_inf_at_ms = 0;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};

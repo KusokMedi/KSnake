@@ -488,25 +488,39 @@ int run(int argc, char* argv[]) {
     auto stop_fps_input = [&](bool commit) {
         if (!screen_state.settings_fps_input_active) return;
         if (commit && !screen_state.settings_fps_input.empty()) {
-            try {
-                const int val = std::stoi(screen_state.settings_fps_input);
-                const int clamped = std::clamp(val, SETTINGS_FPS_LIMIT_MIN, SETTINGS_FPS_LIMIT_MAX);
-                if (clamped != settings.fps_limit) {
-                    settings.fps_limit = clamped;
+            if (screen_state.settings_fps_input == "Inf") {
+                if (settings.fps_limit != SETTINGS_FPS_LIMIT_UNLIMITED) {
+                    settings.fps_limit = SETTINGS_FPS_LIMIT_UNLIMITED;
                     settings_changed(false);
                 }
-            } catch (...) {
-                // Неполный/битый ввод — оставляем прежнее значение.
+            } else {
+                try {
+                    const int val = std::stoi(screen_state.settings_fps_input);
+                    int next = val;
+                    if (next > SETTINGS_FPS_LIMIT_MAX) next = SETTINGS_FPS_LIMIT_UNLIMITED;
+                    else if (next < SETTINGS_FPS_LIMIT_MIN) next = SETTINGS_FPS_LIMIT_MIN;
+                    if (next != settings.fps_limit) {
+                        settings.fps_limit = next;
+                        settings_changed(false);
+                    }
+                } catch (...) {
+                    // Неполный/битый ввод — оставляем прежнее значение.
+                }
             }
         }
         screen_state.settings_fps_input_active = false;
         screen_state.settings_fps_input.clear();
+        screen_state.settings_fps_inf_at_ms = 0;
         SDL_StopTextInput();
     };
     auto start_fps_input = [&]() {
         if (settings_item_dimmed(settings, SETTING_FPS_LIMIT)) return;
         screen_state.settings_fps_input_active = true;
-        screen_state.settings_fps_input = std::to_string(settings.fps_limit);
+        screen_state.settings_fps_inf_at_ms = 0;
+        screen_state.settings_fps_input =
+            (settings.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED)
+                ? "Inf"
+                : std::to_string(settings.fps_limit);
         SDL_StartTextInput();
     };
     auto set_setting_from_x = [&](int item, int x) -> bool {
@@ -989,8 +1003,26 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings &&
                     screen_state.settings_fps_input_active) {
                     for (const char* p = event.text.text; *p; ++p) {
-                        if (*p >= '0' && *p <= '9' && screen_state.settings_fps_input.size() < 5) {
-                            screen_state.settings_fps_input.push_back(*p);
+                        if (*p < '0' || *p > '9') continue;
+                        const uint64_t now_ticks = SDL_GetTicks64();
+                        if (screen_state.settings_fps_input == "Inf") {
+                            if (screen_state.settings_fps_inf_at_ms != 0 &&
+                                now_ticks - screen_state.settings_fps_inf_at_ms < 150) {
+                                continue; // кд после установки бесконечности
+                            }
+                            screen_state.settings_fps_input.clear();
+                            screen_state.settings_fps_inf_at_ms = 0;
+                        }
+                        if (screen_state.settings_fps_input.size() >= 5) continue;
+                        std::string next = screen_state.settings_fps_input;
+                        next.push_back(*p);
+                        int val = 0;
+                        try { val = std::stoi(next); } catch (...) { val = 0; }
+                        if (val > SETTINGS_FPS_LIMIT_MAX) {
+                            screen_state.settings_fps_input = "Inf";
+                            screen_state.settings_fps_inf_at_ms = SDL_GetTicks64();
+                        } else {
+                            screen_state.settings_fps_input = next;
                         }
                     }
                 }
@@ -1086,8 +1118,11 @@ int run(int argc, char* argv[]) {
                             stop_fps_input(false);
                         } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
                             stop_fps_input(true);
-                        } else if (sc == SDL_SCANCODE_BACKSPACE) {
-                            if (!screen_state.settings_fps_input.empty()) {
+                        } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
+                            if (screen_state.settings_fps_input == "Inf") {
+                                screen_state.settings_fps_input.clear();
+                                screen_state.settings_fps_inf_at_ms = 0;
+                            } else if (!screen_state.settings_fps_input.empty()) {
                                 screen_state.settings_fps_input.pop_back();
                             }
                         }
@@ -1189,14 +1224,19 @@ int run(int argc, char* argv[]) {
         // Поэтому лимитируем кадры только когда VSync недоступен (software/dummy
         // renderer). При включённом SCFL используем пользовательский лимит FPS.
         if (!vsync_active) {
-            const int cap_hz = settings.fps_unlock
-                                   ? std::clamp(settings.fps_limit, SETTINGS_FPS_LIMIT_MIN,
-                                                SETTINGS_FPS_LIMIT_MAX)
-                                   : target_hz;
-            const double target_frame_ms = 1000.0 / static_cast<double>(std::max(1, cap_hz));
-            const double spent_ms = now_ms() - frame_begin;
-            if (spent_ms < target_frame_ms) {
-                SDL_Delay(static_cast<Uint32>(target_frame_ms - spent_ms + 0.5));
+            const bool unlimited = settings.fps_unlock &&
+                                   settings.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED;
+            if (!unlimited) {
+                const int cap_hz = settings.fps_unlock
+                                       ? std::clamp(settings.fps_limit, SETTINGS_FPS_LIMIT_MIN,
+                                                    SETTINGS_FPS_LIMIT_MAX)
+                                       : target_hz;
+                const double target_frame_ms =
+                    1000.0 / static_cast<double>(std::max(1, cap_hz));
+                const double spent_ms = now_ms() - frame_begin;
+                if (spent_ms < target_frame_ms) {
+                    SDL_Delay(static_cast<Uint32>(target_frame_ms - spent_ms + 0.5));
+                }
             }
         }
     }
