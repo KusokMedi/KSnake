@@ -594,6 +594,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
 
         std::vector<std::string> code;
+        try {
         code.push_back("{");
         code.push_back("  \"pref_dir\": \"" + pref + "\",");
         code.push_back("  \"scores_path\": \"" + (f.scores_path ? *f.scores_path : "") + "\",");
@@ -626,7 +627,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             code.push_back("    {");
             code.push_back("      \"name\": \"" + name + "\",");
             code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
-            code.push_back("      \"content\": " + nlohmann::json(content).dump());
+            code.push_back("      \"content\": " + nlohmann::json(content).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
             code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
         }
         code.push_back("  ],");
@@ -644,7 +645,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 std::string content;
                 const bool ok = read_text_file(ep, content);
                 if (!ok) content = "<missing/unreadable>";
-                code.push_back("    \"content\": " + nlohmann::json(content).dump());
+                code.push_back("    \"content\": " + nlohmann::json(content).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
             } else {
                 code.push_back("    \"size_bytes\": 0,");
                 code.push_back("    \"content\": null");
@@ -652,6 +653,15 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         }
         code.push_back("  }");
         code.push_back("}");
+        } catch (const std::exception& e) {
+            code.clear();
+            code.push_back("{");
+            code.push_back(std::string("  \"error\": ") + nlohmann::json(std::string(e.what())).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+            code.push_back("}");
+        } catch (...) {
+            code.clear();
+            code.push_back("{\"error\":\"failed to build data view\"}");
+        }
 
         // Полный JSON для копирования.
         std::string full;
