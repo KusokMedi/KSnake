@@ -115,6 +115,9 @@ struct ScreenState {
     SDL_Rect settings_data_back_rect = {0, 0, 0, 0};
     int settings_data_hover = -1; // 0=copy,1=back
     std::string settings_data_json;
+    bool settings_data_copied = false;
+    Uint32 settings_data_copied_start = 0;
+    Uint32 settings_data_copied_until = 0;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};

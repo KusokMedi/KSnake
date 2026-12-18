@@ -766,7 +766,31 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
                            hover ? 255 : 231, hover ? 120 : 76, hover ? 120 : 60);
         };
-        draw_green(st.settings_data_copy_rect, "Copy", st.settings_data_hover == 0);
+        // Copy с эффектом "Copied!" (как Coming soon: затухание/перекрестное исчезновение).
+        {
+            const SDL_Rect& r = st.settings_data_copy_rect;
+            const bool hover = (st.settings_data_hover == 0);
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 56 : 20, hover ? 110 : 40, hover ? 62 : 24);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 255, 175);
+            const uint8_t tr = hover ? 150 : 46;
+            const uint8_t tg = hover ? 255 : 204;
+            const uint8_t tb = hover ? 175 : 113;
+            bool is_copied = st.settings_data_copied && f.now < st.settings_data_copied_until;
+            if (is_copied) {
+                float progress = static_cast<float>(f.now - st.settings_data_copied_start) / 1500.0f;
+                if (progress < 0.0f) progress = 0.0f;
+                if (progress > 1.0f) progress = 1.0f;
+                ui.render_text(ui.button(), "Copied!", r.x + r.w / 2, r.y + r.h / 2,
+                               200, 245, 200, static_cast<uint8_t>(255.0f * (1.0f - progress)));
+                ui.render_text(ui.button(), "Copy", r.x + r.w / 2, r.y + r.h / 2,
+                               tr, tg, tb, static_cast<uint8_t>(255.0f * progress));
+            } else {
+                if (st.settings_data_copied && f.now >= st.settings_data_copied_until) {
+                    st.settings_data_copied = false;
+                }
+                ui.render_text(ui.button(), "Copy", r.x + r.w / 2, r.y + r.h / 2, tr, tg, tb);
+            }
+        }
         draw_red(st.settings_data_back_rect, "Back", st.settings_data_hover == 1);
         return;
     }

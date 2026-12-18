@@ -636,6 +636,7 @@ int run(int argc, char* argv[]) {
         screen_state.settings_confirm_action = 0;
         screen_state.settings_data_popup = false;
         screen_state.settings_data_scroll_drag = false;
+        screen_state.settings_data_copied = false;
         screen_state.settings_fps_input_active = false;
         screen_state.settings_fps_input.clear();
         SDL_StopTextInput();
@@ -945,10 +946,14 @@ int run(int argc, char* argv[]) {
                     SDL_Point spt{event.button.x, event.button.y};
                     if (SDL_PointInRect(&spt, &screen_state.settings_data_copy_rect)) {
                         SDL_SetClipboardText(screen_state.settings_data_json.c_str());
+                        screen_state.settings_data_copied = true;
+                        screen_state.settings_data_copied_start = SDL_GetTicks();
+                        screen_state.settings_data_copied_until = screen_state.settings_data_copied_start + 1500;
                         audio.play(SoundId::Click);
                     } else if (SDL_PointInRect(&spt, &screen_state.settings_data_back_rect)) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
+                        screen_state.settings_data_copied = false;
                         audio.play(SoundId::Click);
                     } else if (screen_state.settings_data_scroll_max > 0) {
                         const SDL_Rect& track = screen_state.settings_data_scroll_track;
@@ -1208,6 +1213,7 @@ int run(int argc, char* argv[]) {
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
+                        screen_state.settings_data_copied = false;
                         audio.play(SoundId::Click);
                     }
                     continue;
