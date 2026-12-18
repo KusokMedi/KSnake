@@ -22,7 +22,7 @@ Never claim that a command, test, build, visual check, commit, or other action s
 
 ## 2. Authority, autonomy, and approvals
 
-Before implementation, inspect the repository, source, build scripts, tests, documentation, and Git state. Identify ambiguity, compatibility risks, dependencies, and acceptance criteria. Ask one concise, consolidated set of questions upfront when unresolved choices could materially change the work. Avoid repeated interruptions for minor decisions that can safely follow established conventions.
+Before implementation, inspect the repository, source, build scripts, tests, documentation, and Git state. Identify ambiguity, compatibility risks, dependencies, and acceptance criteria. Ask one concise, consolidated set of questions upfront when unresolved choices could materially change the work. Always ask the user questions via the `question` tool—never as plain text in the reply—including approval questions. Avoid repeated interruptions for minor decisions that can safely follow established conventions.
 
 The user retains authority over product direction, visible behavior, foundational technology, remote publication, and releases.
 
