@@ -105,8 +105,16 @@ struct ScreenState {
     bool settings_data_popup = false;
     int settings_data_scroll = 0;
     int settings_data_scroll_max = 0;
+    int settings_data_visible_lines = 1;
+    int settings_data_total_lines = 0;
     bool settings_data_scroll_drag = false;
+    int settings_data_drag_grab_dy = 0;
     SDL_Rect settings_data_scroll_track = {0, 0, 0, 0};
+    SDL_Rect settings_data_scroll_thumb = {0, 0, 0, 0};
+    SDL_Rect settings_data_copy_rect = {0, 0, 0, 0};
+    SDL_Rect settings_data_back_rect = {0, 0, 0, 0};
+    int settings_data_hover = -1; // 0=copy,1=back
+    std::string settings_data_json;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};

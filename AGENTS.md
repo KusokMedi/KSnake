@@ -47,6 +47,7 @@ Deep refactoring of existing subsystems is permitted when it has a substantial, 
 - Preserve the subsystem-oriented structure. `main.cpp` is the entry point and composition layer, not a dumping ground for unrelated logic.
 - Preserve established controls, gameplay rules, screen behavior, wording, colors, layout, timing, persistence, and logs unless the task authorizes a change.
 - In-game UI text is English only.
+- UI button palette: `Back`/`Exit`/cancel-style buttons are red; action/positive buttons (for example `Copy`, `Play`, `Open release page`) are green. Keep this consistent across screens.
 - Preserve existing run/build/release scripts and their workflow. Inspect them before changing or running them; do not recreate them blindly.
 - Do not change `VERSION` unless explicitly requested.
 - Never push or publish a release. The user owns those actions.

@@ -844,14 +844,28 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings) {
                     if (screen_state.settings_data_popup) {
                         screen_state.settings_hover = -1;
+                        SDL_Point spt{event.motion.x, event.motion.y};
+                        screen_state.settings_data_hover = -1;
+                        if (SDL_PointInRect(&spt, &screen_state.settings_data_copy_rect)) screen_state.settings_data_hover = 0;
+                        else if (SDL_PointInRect(&spt, &screen_state.settings_data_back_rect)) screen_state.settings_data_hover = 1;
+
                         if (screen_state.settings_data_scroll_drag) {
                             if (event.motion.state & SDL_BUTTON_LMASK) {
-                                const SDL_Rect& r = screen_state.settings_data_scroll_track;
-                                int rel = event.motion.y - r.y;
-                                if (rel < 0) rel = 0;
-                                if (rel > r.h) rel = r.h;
+                                const SDL_Rect& track = screen_state.settings_data_scroll_track;
+                                const int max_scroll = screen_state.settings_data_scroll_max;
+                                const int total = screen_state.settings_data_total_lines;
+                                const int visible = std::max(1, screen_state.settings_data_visible_lines);
+                                const int thumb_h = (total > 0)
+                                    ? std::max(ui.px(18), track.h * visible / std::max(1, total))
+                                    : track.h;
+                                const int travel = std::max(1, track.h - thumb_h);
+                                int thumb_y = event.motion.y - screen_state.settings_data_drag_grab_dy;
+                                const int min_y = track.y;
+                                const int max_y = track.y + travel;
+                                if (thumb_y < min_y) thumb_y = min_y;
+                                if (thumb_y > max_y) thumb_y = max_y;
                                 screen_state.settings_data_scroll =
-                                    rel * screen_state.settings_data_scroll_max / std::max(1, r.h);
+                                    (max_scroll <= 0) ? 0 : ((thumb_y - track.y) * max_scroll / travel);
                             } else {
                                 screen_state.settings_data_scroll_drag = false;
                             }
@@ -929,22 +943,32 @@ int run(int argc, char* argv[]) {
                 SDL_Point pt{event.button.x, event.button.y};
                 if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
                     SDL_Point spt{event.button.x, event.button.y};
-                    if (SDL_PointInRect(&spt, &screen_state.settings_data_scroll_track) &&
-                        screen_state.settings_data_scroll_max > 0) {
-                        screen_state.settings_data_scroll_drag = true;
-                        const SDL_Rect& r = screen_state.settings_data_scroll_track;
-                        const int max_scroll = screen_state.settings_data_scroll_max;
-                        const int total = max_scroll + 1; // approx; recomputed in draw
-                        // вычислим позицию по треку
-                        int rel = spt.y - r.y;
-                        if (rel < 0) rel = 0;
-                        if (rel > r.h) rel = r.h;
-                        screen_state.settings_data_scroll =
-                            (max_scroll <= 0) ? 0 : (rel * max_scroll / std::max(1, r.h));
-                    } else {
+                    if (SDL_PointInRect(&spt, &screen_state.settings_data_copy_rect)) {
+                        SDL_SetClipboardText(screen_state.settings_data_json.c_str());
+                        audio.play(SoundId::Click);
+                    } else if (SDL_PointInRect(&spt, &screen_state.settings_data_back_rect)) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
                         audio.play(SoundId::Click);
+                    } else if (screen_state.settings_data_scroll_max > 0) {
+                        const SDL_Rect& track = screen_state.settings_data_scroll_track;
+                        const SDL_Rect& thumb = screen_state.settings_data_scroll_thumb;
+                        if (SDL_PointInRect(&spt, &thumb)) {
+                            screen_state.settings_data_scroll_drag = true;
+                            screen_state.settings_data_drag_grab_dy = spt.y - thumb.y;
+                        } else if (SDL_PointInRect(&spt, &track)) {
+                            // Клик по треку: прыгаем так, чтобы центр thumb оказался под мышью.
+                            const int travel = std::max(1, track.h - thumb.h);
+                            int thumb_y = spt.y - thumb.h / 2;
+                            const int min_y = track.y;
+                            const int max_y = track.y + travel;
+                            if (thumb_y < min_y) thumb_y = min_y;
+                            if (thumb_y > max_y) thumb_y = max_y;
+                            screen_state.settings_data_scroll =
+                                (thumb_y - track.y) * screen_state.settings_data_scroll_max / travel;
+                            screen_state.settings_data_scroll_drag = true;
+                            screen_state.settings_data_drag_grab_dy = spt.y - thumb_y;
+                        }
                     }
                     continue;
                 }
@@ -1173,28 +1197,15 @@ int run(int argc, char* argv[]) {
                 if (event.key.repeat) continue;
                 SDL_Scancode sc = event.key.keysym.scancode;
                 if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
-                    const bool mod = (sc == SDL_SCANCODE_LGUI || sc == SDL_SCANCODE_RGUI ||
-                                      sc == SDL_SCANCODE_LALT || sc == SDL_SCANCODE_RALT ||
-                                      sc == SDL_SCANCODE_LSHIFT || sc == SDL_SCANCODE_RSHIFT ||
-                                      sc == SDL_SCANCODE_LCTRL || sc == SDL_SCANCODE_RCTRL ||
-                                      sc == SDL_SCANCODE_CAPSLOCK ||
-                                      sc == SDL_SCANCODE_NUMLOCKCLEAR ||
-                                      sc == SDL_SCANCODE_SCROLLLOCK);
-                    if (mod) {
-                        continue;
-                    } else if (sc == SDL_SCANCODE_UP) {
+                    if (sc == SDL_SCANCODE_UP) {
                         screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 1);
-                        continue;
                     } else if (sc == SDL_SCANCODE_DOWN) {
                         screen_state.settings_data_scroll += 1;
-                        continue;
                     } else if (sc == SDL_SCANCODE_PAGEUP) {
                         screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 10);
-                        continue;
                     } else if (sc == SDL_SCANCODE_PAGEDOWN) {
                         screen_state.settings_data_scroll += 10;
-                        continue;
-                    } else {
+                    } else if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
                         audio.play(SoundId::Click);

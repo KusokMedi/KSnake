@@ -593,12 +593,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int win_h = ui.lay_h();
         const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
 
-        auto ellipsize = [&](std::string str, size_t maxc) -> std::string {
-            if (str.size() <= maxc) return str;
-            if (maxc <= 3) return str.substr(str.size() - maxc);
-            return "..." + str.substr(str.size() - (maxc - 3));
-        };
-
         std::vector<std::string> code;
         code.push_back("{");
         code.push_back("  \"pref_dir\": \"" + pref + "\",");
@@ -638,6 +632,14 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         code.push_back("  ]");
         code.push_back("}");
 
+        // Полный JSON для копирования.
+        std::string full;
+        for (size_t i = 0; i < code.size(); ++i) {
+            full += code[i];
+            if (i + 1 < code.size()) full += "\n";
+        }
+        st.settings_data_json = full;
+
         int title_w = 0, title_h = 0;
         text_size(ui.gameover(), "Stored data", title_w, title_h);
         int lh = 0, lw2 = 0;
@@ -646,7 +648,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int pad2 = ui.px(16);
         const int code_pad = ui.px(10);
         const int gap2 = ui.px(2);
-        int boxw = std::max(1, std::min(ui.px(860), win_w - ui.px(12)));
+        const int btn_h = ui.px(42);
+        const int btn_gap = ui.px(10);
+        int boxw = std::max(1, std::min(ui.px(900), win_w - ui.px(12)));
         int boxh = std::max(1, win_h - ui.px(12));
         int bx = cx - boxw / 2;
         int by = cy - boxh / 2;
@@ -661,13 +665,13 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int code_x = bx + pad2;
         const int code_w = boxw - pad2 * 2;
         const int code_y = y;
-        const int code_h = std::max(1, (by + boxh - pad2) - code_y);
+        const int code_h = std::max(1, (by + boxh - pad2 - btn_h - btn_gap) - code_y);
         ui.fill_rect(code_x, code_y, code_w, code_h, 18, 18, 18);
         ui.stroke_rect(code_x, code_y, code_w, code_h, 55, 55, 55);
 
-        const int bar_w = ui.px(10);
+        const int bar_w = ui.px(16);
         const int text_x = code_x + code_pad;
-        const int text_w = std::max(1, code_w - code_pad * 2 - bar_w - ui.px(6));
+        const int text_w = std::max(1, code_w - code_pad * 2 - bar_w - ui.px(8));
         const int max_lines = std::max(1, (code_h - code_pad * 2) / std::max(1, lh + gap2));
 
         auto wrap_line = [&](const std::string& s) -> std::vector<std::string> {
@@ -682,14 +686,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 size_t last_good = start;
                 while (end < s.size()) {
                     size_t next = end + 1;
-                    // UTF-8: продвигаемся по байтам, но режем по границам символов грубо не будем;
-                    // для ASCII/JSON этого достаточно. Для UTF-8 берём последовательность байтов.
-                    unsigned char c = static_cast<unsigned char>(s[end]);
+                    unsigned char ch = static_cast<unsigned char>(s[end]);
                     size_t char_len = 1;
-                    if ((c & 0x80) == 0) char_len = 1;
-                    else if ((c & 0xE0) == 0xC0) char_len = 2;
-                    else if ((c & 0xF0) == 0xE0) char_len = 3;
-                    else if ((c & 0xF8) == 0xF0) char_len = 4;
+                    if ((ch & 0x80) == 0) char_len = 1;
+                    else if ((ch & 0xE0) == 0xC0) char_len = 2;
+                    else if ((ch & 0xF0) == 0xE0) char_len = 3;
+                    else if ((ch & 0xF8) == 0xF0) char_len = 4;
                     next = std::min(s.size(), end + char_len);
                     std::string cand = s.substr(start, next - start);
                     int w = 0, h = 0;
@@ -718,6 +720,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         if (st.settings_data_scroll > max_scroll) st.settings_data_scroll = max_scroll;
         if (st.settings_data_scroll < 0) st.settings_data_scroll = 0;
         st.settings_data_scroll_max = max_scroll;
+        st.settings_data_total_lines = total;
+        st.settings_data_visible_lines = max_lines;
 
         int ty = code_y + code_pad;
         for (int i = st.settings_data_scroll; i < total && i < st.settings_data_scroll + max_lines; ++i) {
@@ -731,16 +735,39 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         // Скроллбар.
         const int bar_x = code_x + code_w - bar_w - ui.px(3);
         const int bar_y = code_y + ui.px(4);
-        const int bar_h = std::max(1, code_h - ui.px(8));
-        st.settings_data_scroll_track = {bar_x, bar_y, bar_w, bar_h};
-        ui.fill_rect(bar_x, bar_y, bar_w, bar_h, 40, 40, 40);
+        const int bar_h_track = std::max(1, code_h - ui.px(8));
+        st.settings_data_scroll_track = {bar_x, bar_y, bar_w, bar_h_track};
+        ui.fill_rect(bar_x, bar_y, bar_w, bar_h_track, 40, 40, 40);
         if (total > max_lines) {
-            const int thumb_h = std::max(ui.px(18), bar_h * max_lines / total);
+            const int thumb_h = std::max(ui.px(18), bar_h_track * max_lines / total);
             const int denom = std::max(1, max_scroll);
-            const int thumb_y = bar_y + (bar_h - thumb_h) * st.settings_data_scroll / denom;
-            ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 110, 110, 110);
-            ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 160, 160, 160);
+            const int thumb_y = bar_y + (bar_h_track - thumb_h) * st.settings_data_scroll / denom;
+            st.settings_data_scroll_thumb = {bar_x, thumb_y, bar_w, thumb_h};
+            ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 120, 120, 120);
+            ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 175, 175, 175);
+        } else {
+            st.settings_data_scroll_thumb = {bar_x, bar_y, bar_w, bar_h_track};
         }
+
+        // Кнопки снизу.
+        const int btn_w = (code_w - ui.px(10)) / 2;
+        const int btn_y = code_y + code_h + btn_gap;
+        st.settings_data_copy_rect = {code_x, btn_y, btn_w, btn_h};
+        st.settings_data_back_rect = {code_x + btn_w + ui.px(10), btn_y, code_w - btn_w - ui.px(10), btn_h};
+        auto draw_green = [&](const SDL_Rect& r, const char* label, bool hover) {
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 56 : 20, hover ? 110 : 40, hover ? 62 : 24);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 255, 175);
+            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 150 : 46, hover ? 255 : 204, hover ? 175 : 113);
+        };
+        auto draw_red = [&](const SDL_Rect& r, const char* label, bool hover) {
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 46, hover ? 40 : 22, hover ? 40 : 22);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
+            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 255 : 231, hover ? 120 : 76, hover ? 120 : 60);
+        };
+        draw_green(st.settings_data_copy_rect, "Copy", st.settings_data_hover == 0);
+        draw_red(st.settings_data_back_rect, "Back", st.settings_data_hover == 1);
         return;
     }
     ui.draw_dim(150);
@@ -886,9 +913,10 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 120 : 70, hy ? 45 : 30, hy ? 45 : 30);
             if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 150, 150);
             ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2, 255, 180, 180);
-            ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 56 : 36, hn ? 70 : 46, hn ? 56 : 38);
-            if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 160, 220, 170);
-            ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2, 220, 240, 225);
+            ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 130 : 46, hn ? 40 : 22, hn ? 40 : 22);
+            if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 255, 120, 120);
+            ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
+                           hn ? 255 : 231, hn ? 120 : 76, hn ? 120 : 60);
         }
 
         // Выравниваем y под общий layout (Back рисуется после блока).
@@ -1028,19 +1056,18 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             y += row_h + row_gap;
         }
     }
-    y += back_gap - row_gap;
-    y += back_gap - row_gap;
 
     const int bw = std::max(1, std::min(ui.px(220), row_w));
-    const SDL_Rect back{cx - bw / 2, y, bw, back_h};
+    const int back_y = panel_top + ph - pad - back_h;
+    const SDL_Rect back{cx - bw / 2, back_y, bw, back_h};
     st.settings_rects[SETTING_BACK] = back;
     st.settings_tracks[SETTING_BACK] = back;
     const bool bhover = st.settings_hover == SETTING_BACK;
-    ui.fill_rect(back.x, back.y, back.w, back.h, bhover ? 56 : 20, bhover ? 110 : 40,
-                 bhover ? 62 : 24);
-    if (bhover) ui.stroke_rect(back.x, back.y, back.w, back.h, 150, 255, 175);
-    ui.render_text(ui.button(), "Back", cx, back.y + back.h / 2, bhover ? 150 : 46,
-                   bhover ? 255 : 204, bhover ? 175 : 113);
+    ui.fill_rect(back.x, back.y, back.w, back.h, bhover ? 130 : 46, bhover ? 40 : 22,
+                 bhover ? 40 : 22);
+    if (bhover) ui.stroke_rect(back.x, back.y, back.w, back.h, 255, 120, 120);
+    ui.render_text(ui.button(), "Back", cx, back.y + back.h / 2, bhover ? 255 : 231,
+                   bhover ? 120 : 76, bhover ? 120 : 60);
 
     // Tooltip поверх всего.
     if (tooltip) {
