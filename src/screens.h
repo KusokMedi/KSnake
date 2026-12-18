@@ -104,6 +104,9 @@ struct ScreenState {
     int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings
     bool settings_data_popup = false;
     int settings_data_scroll = 0;
+    int settings_data_scroll_max = 0;
+    bool settings_data_scroll_drag = false;
+    SDL_Rect settings_data_scroll_track = {0, 0, 0, 0};
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};

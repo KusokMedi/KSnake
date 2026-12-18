@@ -635,6 +635,7 @@ int run(int argc, char* argv[]) {
         screen_state.settings_drag = -1;
         screen_state.settings_confirm_action = 0;
         screen_state.settings_data_popup = false;
+        screen_state.settings_data_scroll_drag = false;
         screen_state.settings_fps_input_active = false;
         screen_state.settings_fps_input.clear();
         SDL_StopTextInput();
@@ -843,6 +844,18 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings) {
                     if (screen_state.settings_data_popup) {
                         screen_state.settings_hover = -1;
+                        if (screen_state.settings_data_scroll_drag) {
+                            if (event.motion.state & SDL_BUTTON_LMASK) {
+                                const SDL_Rect& r = screen_state.settings_data_scroll_track;
+                                int rel = event.motion.y - r.y;
+                                if (rel < 0) rel = 0;
+                                if (rel > r.h) rel = r.h;
+                                screen_state.settings_data_scroll =
+                                    rel * screen_state.settings_data_scroll_max / std::max(1, r.h);
+                            } else {
+                                screen_state.settings_data_scroll_drag = false;
+                            }
+                        }
                     } else {
                         if (screen_state.settings_drag >= 0) {
                             if (event.motion.state & SDL_BUTTON_LMASK) {
@@ -915,8 +928,24 @@ int run(int argc, char* argv[]) {
                 if (event.button.button != SDL_BUTTON_LEFT) continue;
                 SDL_Point pt{event.button.x, event.button.y};
                 if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
-                    screen_state.settings_data_popup = false;
-                    audio.play(SoundId::Click);
+                    SDL_Point spt{event.button.x, event.button.y};
+                    if (SDL_PointInRect(&spt, &screen_state.settings_data_scroll_track) &&
+                        screen_state.settings_data_scroll_max > 0) {
+                        screen_state.settings_data_scroll_drag = true;
+                        const SDL_Rect& r = screen_state.settings_data_scroll_track;
+                        const int max_scroll = screen_state.settings_data_scroll_max;
+                        const int total = max_scroll + 1; // approx; recomputed in draw
+                        // вычислим позицию по треку
+                        int rel = spt.y - r.y;
+                        if (rel < 0) rel = 0;
+                        if (rel > r.h) rel = r.h;
+                        screen_state.settings_data_scroll =
+                            (max_scroll <= 0) ? 0 : (rel * max_scroll / std::max(1, r.h));
+                    } else {
+                        screen_state.settings_data_popup = false;
+                        screen_state.settings_data_scroll_drag = false;
+                        audio.play(SoundId::Click);
+                    }
                     continue;
                 }
                 if (screen_state.screen == Screen::Game) {
@@ -997,6 +1026,7 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_confirm_action = 0;
                         screen_state.settings_data_popup = true;
                         screen_state.settings_data_scroll = 0;
+                        screen_state.settings_data_scroll_drag = false;
                         audio.play(SoundId::Click);
                     } else if (item == SETTING_DATA_DELETE_SCORES) {
                         stop_fps_input(true);
@@ -1071,6 +1101,7 @@ int run(int argc, char* argv[]) {
             } else if (event.type == SDL_MOUSEBUTTONUP) {
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     screen_state.settings_drag = -1;
+                    screen_state.settings_data_scroll_drag = false;
                 }
             } else if (event.type == SDL_TEXTINPUT) {
                 if (screen_state.screen == Screen::Settings &&
@@ -1165,6 +1196,7 @@ int run(int argc, char* argv[]) {
                         continue;
                     } else {
                         screen_state.settings_data_popup = false;
+                        screen_state.settings_data_scroll_drag = false;
                         audio.play(SoundId::Click);
                     }
                     continue;

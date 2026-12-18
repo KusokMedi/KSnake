@@ -629,8 +629,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             std::string content;
             const bool ok = read_text_file(path, content);
             if (!ok) content = "<missing/unreadable>";
-            const bool truncated = content.size() > 800;
-            if (truncated) content = content.substr(0, 800) + "...<truncated>";
             code.push_back("    {");
             code.push_back("      \"name\": \"" + name + "\",");
             code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
@@ -645,7 +643,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         int lh = 0, lw2 = 0;
         text_size(ui.small(), "Ag", lw2, lh);
 
-        const int outer_pad = ui.px(16);
         const int pad2 = ui.px(16);
         const int code_pad = ui.px(10);
         const int gap2 = ui.px(2);
@@ -668,47 +665,81 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         ui.fill_rect(code_x, code_y, code_w, code_h, 18, 18, 18);
         ui.stroke_rect(code_x, code_y, code_w, code_h, 55, 55, 55);
 
+        const int bar_w = ui.px(10);
         const int text_x = code_x + code_pad;
-        const int text_w = std::max(1, code_w - code_pad * 2);
+        const int text_w = std::max(1, code_w - code_pad * 2 - bar_w - ui.px(6));
         const int max_lines = std::max(1, (code_h - code_pad * 2) / std::max(1, lh + gap2));
-        const int total = static_cast<int>(code.size());
+
+        auto wrap_line = [&](const std::string& s) -> std::vector<std::string> {
+            std::vector<std::string> out;
+            if (s.empty()) {
+                out.push_back("");
+                return out;
+            }
+            size_t start = 0;
+            while (start < s.size()) {
+                size_t end = start;
+                size_t last_good = start;
+                while (end < s.size()) {
+                    size_t next = end + 1;
+                    // UTF-8: продвигаемся по байтам, но режем по границам символов грубо не будем;
+                    // для ASCII/JSON этого достаточно. Для UTF-8 берём последовательность байтов.
+                    unsigned char c = static_cast<unsigned char>(s[end]);
+                    size_t char_len = 1;
+                    if ((c & 0x80) == 0) char_len = 1;
+                    else if ((c & 0xE0) == 0xC0) char_len = 2;
+                    else if ((c & 0xF0) == 0xE0) char_len = 3;
+                    else if ((c & 0xF8) == 0xF0) char_len = 4;
+                    next = std::min(s.size(), end + char_len);
+                    std::string cand = s.substr(start, next - start);
+                    int w = 0, h = 0;
+                    text_size(ui.small(), cand.c_str(), w, h);
+                    if (w > text_w && last_good > start) break;
+                    last_good = next;
+                    end = next;
+                    if (w > text_w && last_good == next) break;
+                }
+                if (last_good <= start) last_good = std::min(s.size(), start + 1);
+                out.push_back(s.substr(start, last_good - start));
+                start = last_good;
+            }
+            if (out.empty()) out.push_back("");
+            return out;
+        };
+
+        std::vector<std::string> wrapped;
+        for (const std::string& l : code) {
+            std::vector<std::string> parts = wrap_line(l);
+            wrapped.insert(wrapped.end(), parts.begin(), parts.end());
+        }
+
+        const int total = static_cast<int>(wrapped.size());
         const int max_scroll = std::max(0, total - max_lines);
         if (st.settings_data_scroll > max_scroll) st.settings_data_scroll = max_scroll;
         if (st.settings_data_scroll < 0) st.settings_data_scroll = 0;
-
-        auto fit_line = [&](const std::string& s) -> std::string {
-            int w = 0, h = 0;
-            text_size(ui.small(), s.c_str(), w, h);
-            if (w <= text_w) return s;
-            std::string out = s;
-            while (!out.empty()) {
-                out.pop_back();
-                std::string cand = out + "...";
-                text_size(ui.small(), cand.c_str(), w, h);
-                if (w <= text_w) return cand;
-            }
-            return "...";
-        };
+        st.settings_data_scroll_max = max_scroll;
 
         int ty = code_y + code_pad;
         for (int i = st.settings_data_scroll; i < total && i < st.settings_data_scroll + max_lines; ++i) {
-            const std::string line = fit_line(code[i]);
+            const std::string& line = wrapped[i];
             int tw2 = 0, th2 = 0;
             text_size(ui.small(), line.c_str(), tw2, th2);
             ui.render_text(ui.small(), line.c_str(), text_x + tw2 / 2, ty + lh / 2, 210, 210, 210);
             ty += lh + gap2;
         }
 
-        // Простой индикатор скролла.
+        // Скроллбар.
+        const int bar_x = code_x + code_w - bar_w - ui.px(3);
+        const int bar_y = code_y + ui.px(4);
+        const int bar_h = std::max(1, code_h - ui.px(8));
+        st.settings_data_scroll_track = {bar_x, bar_y, bar_w, bar_h};
+        ui.fill_rect(bar_x, bar_y, bar_w, bar_h, 40, 40, 40);
         if (total > max_lines) {
-            const int bar_x = code_x + code_w - ui.px(5);
-            const int bar_y = code_y + ui.px(4);
-            const int bar_h = std::max(1, code_h - ui.px(8));
-            const int thumb_h = std::max(ui.px(14), bar_h * max_lines / total);
+            const int thumb_h = std::max(ui.px(18), bar_h * max_lines / total);
             const int denom = std::max(1, max_scroll);
             const int thumb_y = bar_y + (bar_h - thumb_h) * st.settings_data_scroll / denom;
-            ui.fill_rect(bar_x, bar_y, ui.px(3), bar_h, 45, 45, 45);
-            ui.fill_rect(bar_x, thumb_y, ui.px(3), thumb_h, 130, 130, 130);
+            ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 110, 110, 110);
+            ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 160, 160, 160);
         }
         return;
     }
