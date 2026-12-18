@@ -20,5 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current run's score.
 - A corrupt `scores.json` is distinguished from missing/unreadable files and is
   replaced with a valid record on the next save.
+- `build_release.sh` now generates the packaged `VERSION` from the selected release
+  version instead of copying the repository file, so the in-game version matches the
+  artifact name when a version argument is passed.
 
 ### Removed

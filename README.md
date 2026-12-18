@@ -107,8 +107,10 @@ available and falls back to `pacman`.
 ./build_release.sh [VERSION]
 ```
 
-The version argument defaults to the contents of [`VERSION`](VERSION). Local artifacts
-are written to `final_build/<VERSION>/`:
+The version argument defaults to the contents of [`VERSION`](VERSION). The `VERSION` file
+packaged inside both artifacts is generated from the selected version, so it always matches
+the artifact name even when the argument differs from the repository file (the repository
+file itself is not changed). Local artifacts are written to `final_build/<VERSION>/`:
 
 - `KSnake-<VERSION>-x86_64.AppImage`
 - `KSnake-<VERSION>-windows-x86_64.exe` — self-contained: the game, both SDL2 DLLs,

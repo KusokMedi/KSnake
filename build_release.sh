@@ -100,7 +100,10 @@ mkdir -p "$APPDIR/usr/share/applications"
 cp "$LINUX_BUILD_DIR/snake" "$APPDIR/usr/bin/snake"
 cp "$ROOT/assets/font.ttf" "$APPDIR/usr/bin/assets/font.ttf"
 cp "$ROOT/assets/ksnake-icon.bmp" "$APPDIR/usr/bin/assets/ksnake-icon.bmp"
-cp "$ROOT/VERSION" "$APPDIR/usr/bin/VERSION"
+# Игра читает версию из VERSION рядом с бинарником. Если релиз собирают с
+# аргументом, отличным от файла в репозитории, пакет обязан нести выбранную
+# версию — иначе имя пакета и экран Updates разойдутся.
+printf '%s\n' "$VERSION" > "$APPDIR/usr/bin/VERSION"
 
 cat > "$APPDIR/usr/bin/KSnake.sh" <<'EOF'
 #!/bin/sh
@@ -245,7 +248,7 @@ cp "$WIN_BUILD_DIR/snake.exe" "$WIN_DIR/KSnake.exe"
 cp "$SDL_SRC/bin/SDL2.dll" "$WIN_DIR/"
 cp "$TTF_SRC/bin/SDL2_ttf.dll" "$WIN_DIR/"
 cp "$ROOT/assets/font.ttf" "$WIN_DIR/assets/font.ttf"
-cp "$ROOT/VERSION" "$WIN_DIR/VERSION"
+printf '%s\n' "$VERSION" > "$WIN_DIR/VERSION"
 cp "$ICON_ICO" "$WIN_DIR/ksnake.ico"
 
 WIN_EXE="KSnake-$VERSION-windows-x86_64.exe"
