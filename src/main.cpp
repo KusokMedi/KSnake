@@ -1013,6 +1013,9 @@ int run(int argc, char* argv[]) {
                             screen_state.settings_fps_input.clear();
                             screen_state.settings_fps_inf_at_ms = 0;
                         }
+                        if (screen_state.settings_fps_input.empty() && *p == '0') {
+                            continue; // первая цифра не может быть нулём
+                        }
                         if (screen_state.settings_fps_input.size() >= 5) {
                             // Уже 5 цифр (например 10000): ещё одна цифра означает > max.
                             screen_state.settings_fps_input = u8"∞";
