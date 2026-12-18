@@ -1213,7 +1213,7 @@ const CreditLink CREDIT_LINKS[CREDIT_LINK_COUNT] = {
     {"My github: ", "https://github.com/kusokmedi", -40},
     {"Source code: ", "https://github.com/KusokMedi/KSnake", -12},
     {"Telegram: ", "https://t.me/kusokmedi52", 16},
-    {"About me: ", "https://kusokmedi.lat", 44},
+    {"About me: ", "https://kusokmedi.vercel.app", 44},
 };
 
 int menu_button_width(const Ui& ui, int win_w) {
