@@ -35,7 +35,8 @@ constexpr int MENU_COUNT = 6;
 // Вкладки и элементы экрана Settings.
 constexpr int SETTINGS_TAB_SOUND = 0;
 constexpr int SETTINGS_TAB_VIDEO = 1;
-constexpr int SETTINGS_TAB_COUNT = 2;
+constexpr int SETTINGS_TAB_DATA = 2;
+constexpr int SETTINGS_TAB_COUNT = 3;
 
 constexpr int SETTING_VOLUME = 0;
 constexpr int SETTING_MUTE = 1;
@@ -45,8 +46,13 @@ constexpr int SETTING_VSYNC = 4;
 constexpr int SETTING_FPS_UNLOCK = 5;
 constexpr int SETTING_FPS_LIMIT = 6;
 constexpr int SETTING_FULLSCREEN = 7;
-constexpr int SETTING_BACK = 8;
-constexpr int SETTING_COUNT = 9;
+constexpr int SETTING_DATA_SHOW = 8;
+constexpr int SETTING_DATA_DELETE_SCORES = 9;
+constexpr int SETTING_DATA_DELETE_SETTINGS = 10;
+constexpr int SETTING_DATA_CONFIRM_YES = 11;
+constexpr int SETTING_DATA_CONFIRM_NO = 12;
+constexpr int SETTING_BACK = 13;
+constexpr int SETTING_COUNT = 14;
 
 struct MenuItem {
     const char* label;
@@ -94,6 +100,8 @@ struct ScreenState {
     bool settings_fps_input_active = false;
     std::string settings_fps_input;
     uint64_t settings_fps_inf_at_ms = 0;
+    int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings
+    bool settings_data_popup = false;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};
@@ -110,6 +118,9 @@ struct ScreenFrame {
     const UpdateChecker* updates = nullptr;
     const Settings* settings = nullptr;
     const std::string* app_version = nullptr;
+    const std::string* pref_dir = nullptr;
+    const std::string* scores_path = nullptr;
+    const std::string* settings_path = nullptr;
     int score = 0;
     Uint32 igt_ms = 0;
     int best_score = 0;

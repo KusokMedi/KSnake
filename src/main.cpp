@@ -633,6 +633,8 @@ int run(int argc, char* argv[]) {
         screen_state.update_link_hover = -1;
         screen_state.settings_hover = -1;
         screen_state.settings_drag = -1;
+        screen_state.settings_confirm_action = 0;
+        screen_state.settings_data_popup = false;
         screen_state.settings_fps_input_active = false;
         screen_state.settings_fps_input.clear();
         SDL_StopTextInput();
@@ -694,6 +696,7 @@ int run(int argc, char* argv[]) {
             screen_state.screen = Screen::Settings;
             screen_state.settings_hover = -1;
             screen_state.settings_drag = -1;
+            screen_state.settings_confirm_action = 0;
         } else if (index == MENU_CREDITS) {
             screen_state.screen = Screen::Credits;
         } else if (index == MENU_UPDATES) {
@@ -737,6 +740,9 @@ int run(int argc, char* argv[]) {
         frame.updates = &updates;
         frame.settings = &settings;
         frame.app_version = &app_version;
+        frame.pref_dir = &pref_dir;
+        frame.scores_path = &scores_path;
+        frame.settings_path = &settings_path;
         frame.score = game.score();
         frame.igt_ms = static_cast<Uint32>(igt_ms);
         frame.move_t = move_t;
@@ -904,6 +910,11 @@ int run(int argc, char* argv[]) {
                 // только ЛКМ: правый клик не должен жать оверлеи и подсказки
                 if (event.button.button != SDL_BUTTON_LEFT) continue;
                 SDL_Point pt{event.button.x, event.button.y};
+                if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
+                    screen_state.settings_data_popup = false;
+                    audio.play(SoundId::Click);
+                    continue;
+                }
                 if (screen_state.screen == Screen::Game) {
                     int oidx = overlay_at(screen_state, &pt, screen_state.screen, paused,
                                           game_over_active, game_won_active);
@@ -963,6 +974,8 @@ int run(int argc, char* argv[]) {
                         if (tab != screen_state.settings_tab) {
                             screen_state.settings_tab = tab;
                             screen_state.settings_drag = -1;
+                            screen_state.settings_confirm_action = 0;
+                            screen_state.settings_data_popup = false;
                             audio.play(SoundId::Click);
                         }
                     } else if (item == SETTING_BACK) {
@@ -975,7 +988,41 @@ int run(int argc, char* argv[]) {
                         } else {
                             stop_fps_input(true);
                         }
-                    } else if (item >= 0 && item < SETTING_BACK) {
+                    } else if (item == SETTING_DATA_SHOW) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 0;
+                        screen_state.settings_data_popup = true;
+                        audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_DELETE_SCORES) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 1;
+                        audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_DELETE_SETTINGS) {
+                        stop_fps_input(true);
+                        screen_state.settings_confirm_action = 2;
+                        audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_CONFIRM_NO) {
+                        screen_state.settings_confirm_action = 0;
+                        audio.play(SoundId::Click);
+                    } else if (item == SETTING_DATA_CONFIRM_YES) {
+                        const int action = screen_state.settings_confirm_action;
+                        screen_state.settings_confirm_action = 0;
+                        audio.play(SoundId::Click);
+                        if (action == 1) {
+                            remove_file(scores_path);
+                            remove_file(scores_path + ".lock");
+                            best_score = 0;
+                            pending_best = 0;
+                            log_event("DATA deleted scores");
+                        } else if (action == 2) {
+                            remove_file(settings_path);
+                            settings = default_settings();
+                            apply_settings_to_audio();
+                            apply_vsync_setting();
+                            log_event("DATA deleted settings -> defaults");
+                            screen_to_menu();
+                        }
+                    } else if (item >= 0 && item < SETTING_COUNT) {
                         stop_fps_input(true);
                         if (settings_is_slider(item)) {
                             if (!settings_item_dimmed(settings, item) &&
@@ -985,8 +1032,13 @@ int run(int argc, char* argv[]) {
                                     audio.play(SoundId::Click);
                                 }
                             }
-                        } else if (!settings_item_dimmed(settings, item) || item == SETTING_VSYNC) {
-                            toggle_setting(item);
+                        } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
+                                   item == SETTING_FULLSCREEN || item == SETTING_VSYNC ||
+                                   item == SETTING_FPS_UNLOCK) {
+                            if (!settings_item_dimmed(settings, item) || item == SETTING_VSYNC ||
+                                item == SETTING_FPS_UNLOCK) {
+                                toggle_setting(item);
+                            }
                         }
                     } else {
                         stop_fps_input(true);
@@ -1065,6 +1117,20 @@ int run(int argc, char* argv[]) {
             } else if (event.type == SDL_KEYDOWN) {
                 if (event.key.repeat) continue;
                 SDL_Scancode sc = event.key.keysym.scancode;
+                if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
+                    const bool mod = (sc == SDL_SCANCODE_LGUI || sc == SDL_SCANCODE_RGUI ||
+                                      sc == SDL_SCANCODE_LALT || sc == SDL_SCANCODE_RALT ||
+                                      sc == SDL_SCANCODE_LSHIFT || sc == SDL_SCANCODE_RSHIFT ||
+                                      sc == SDL_SCANCODE_LCTRL || sc == SDL_SCANCODE_RCTRL ||
+                                      sc == SDL_SCANCODE_CAPSLOCK ||
+                                      sc == SDL_SCANCODE_NUMLOCKCLEAR ||
+                                      sc == SDL_SCANCODE_SCROLLLOCK);
+                    if (!mod) {
+                        screen_state.settings_data_popup = false;
+                        audio.play(SoundId::Click);
+                    }
+                    continue;
+                }
 
                 if (sc == SDL_SCANCODE_F11) {
                     toggle_fullscreen();
