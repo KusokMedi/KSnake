@@ -53,6 +53,9 @@ private:
         bool active = false;
         const Sound* sound = nullptr;
         size_t frame = 0;
+        // Каждый следующий наложившийся звук того же типа запускается тише
+        // (множитель 0.5), чтобы быстрые наведения не перегружали микшер.
+        float gain = 1.0f;
     };
 
     static void sdl_callback(void* userdata, Uint8* stream, int len);

@@ -1,6 +1,7 @@
 #include "audio.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -205,9 +206,16 @@ void Audio::play(SoundId id) {
         }
     }
     Voice& voice = voices_[slot];
+    float gain = 1.0f;
+    for (int i = 0; i < kMaxVoices; ++i) {
+        if (voices_[i].active && voices_[i].sound == &sounds_[index]) {
+            gain *= 0.5f;
+        }
+    }
     voice.active = true;
     voice.sound = &sounds_[index];
     voice.frame = 0;
+    voice.gain = gain;
     SDL_UnlockAudioDevice(device_);
 }
 
@@ -228,9 +236,10 @@ void Audio::mix(Uint8* stream, int len) {
                 break;
             }
             for (size_t c = 0; c < channels; ++c) {
-                const int32_t mixed = static_cast<int32_t>(out[f * channels + c]) +
-                                      static_cast<int32_t>(
-                                          voice.sound->pcm[voice.frame * channels + c]);
+                const int32_t add = static_cast<int32_t>(std::lround(
+                    static_cast<float>(voice.sound->pcm[voice.frame * channels + c]) *
+                    voice.gain));
+                const int32_t mixed = static_cast<int32_t>(out[f * channels + c]) + add;
                 const int32_t clamped =
                     mixed < -32768 ? -32768 : (mixed > 32767 ? 32767 : mixed);
                 out[f * channels + c] = static_cast<int16_t>(clamped);
