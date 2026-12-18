@@ -805,7 +805,7 @@ void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
             std::string shown;
             if (active) shown = st.settings_fps_input + "_";
             else shown = (s.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED)
-                             ? std::string("Inf")
+                             ? std::string(u8"∞")
                              : std::to_string(s.fps_limit);
             const uint8_t vc = dimmed ? 120 : 235;
             ui.render_text(ui.small(), shown.c_str(), bx + box_w / 2, cy_row, vc, vc, vc);

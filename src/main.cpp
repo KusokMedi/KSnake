@@ -488,7 +488,7 @@ int run(int argc, char* argv[]) {
     auto stop_fps_input = [&](bool commit) {
         if (!screen_state.settings_fps_input_active) return;
         if (commit && !screen_state.settings_fps_input.empty()) {
-            if (screen_state.settings_fps_input == "Inf") {
+            if (screen_state.settings_fps_input == u8"∞") {
                 if (settings.fps_limit != SETTINGS_FPS_LIMIT_UNLIMITED) {
                     settings.fps_limit = SETTINGS_FPS_LIMIT_UNLIMITED;
                     settings_changed(false);
@@ -519,7 +519,7 @@ int run(int argc, char* argv[]) {
         screen_state.settings_fps_inf_at_ms = 0;
         screen_state.settings_fps_input =
             (settings.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED)
-                ? "Inf"
+                ? u8"∞"
                 : std::to_string(settings.fps_limit);
         SDL_StartTextInput();
     };
@@ -1005,7 +1005,7 @@ int run(int argc, char* argv[]) {
                     for (const char* p = event.text.text; *p; ++p) {
                         if (*p < '0' || *p > '9') continue;
                         const uint64_t now_ticks = SDL_GetTicks64();
-                        if (screen_state.settings_fps_input == "Inf") {
+                        if (screen_state.settings_fps_input == u8"∞") {
                             if (screen_state.settings_fps_inf_at_ms != 0 &&
                                 now_ticks - screen_state.settings_fps_inf_at_ms < 150) {
                                 continue; // кд после установки бесконечности
@@ -1013,13 +1013,18 @@ int run(int argc, char* argv[]) {
                             screen_state.settings_fps_input.clear();
                             screen_state.settings_fps_inf_at_ms = 0;
                         }
-                        if (screen_state.settings_fps_input.size() >= 5) continue;
+                        if (screen_state.settings_fps_input.size() >= 5) {
+                            // Уже 5 цифр (например 10000): ещё одна цифра означает > max.
+                            screen_state.settings_fps_input = u8"∞";
+                            screen_state.settings_fps_inf_at_ms = SDL_GetTicks64();
+                            continue;
+                        }
                         std::string next = screen_state.settings_fps_input;
                         next.push_back(*p);
                         int val = 0;
                         try { val = std::stoi(next); } catch (...) { val = 0; }
                         if (val > SETTINGS_FPS_LIMIT_MAX) {
-                            screen_state.settings_fps_input = "Inf";
+                            screen_state.settings_fps_input = u8"∞";
                             screen_state.settings_fps_inf_at_ms = SDL_GetTicks64();
                         } else {
                             screen_state.settings_fps_input = next;
@@ -1119,7 +1124,7 @@ int run(int argc, char* argv[]) {
                         } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
                             stop_fps_input(true);
                         } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
-                            if (screen_state.settings_fps_input == "Inf") {
+                            if (screen_state.settings_fps_input == u8"∞") {
                                 screen_state.settings_fps_input.clear();
                                 screen_state.settings_fps_inf_at_ms = 0;
                             } else if (!screen_state.settings_fps_input.empty()) {
