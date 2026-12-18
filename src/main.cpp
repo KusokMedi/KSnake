@@ -823,9 +823,14 @@ int run(int argc, char* argv[]) {
                     const bool tab_selected =
                         new_setting_hover >= 100 &&
                         (new_setting_hover - 100) == screen_state.settings_tab;
+                    const bool dimmed_hover =
+                        (new_setting_hover >= 0 && new_setting_hover < SETTING_COUNT &&
+                         settings_item_dimmed(settings, new_setting_hover)) ||
+                        (new_setting_hover >= 200 &&
+                         settings_item_dimmed(settings, new_setting_hover - 200));
                     if (new_setting_hover >= 0 &&
                         new_setting_hover != screen_state.settings_hover &&
-                        !tab_selected) {
+                        !tab_selected && !dimmed_hover) {
                         audio.play(SoundId::Hover);
                     }
                     screen_state.settings_hover = new_setting_hover;
