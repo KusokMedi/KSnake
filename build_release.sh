@@ -100,6 +100,7 @@ mkdir -p "$APPDIR/usr/share/applications"
 cp "$LINUX_BUILD_DIR/snake" "$APPDIR/usr/bin/snake"
 cp "$ROOT/assets/font.ttf" "$APPDIR/usr/bin/assets/font.ttf"
 cp "$ROOT/assets/ksnake-icon.bmp" "$APPDIR/usr/bin/assets/ksnake-icon.bmp"
+cp -r "$ROOT/assets/sounds" "$APPDIR/usr/bin/assets/sounds"
 # Игра читает версию из VERSION рядом с бинарником. Если релиз собирают с
 # аргументом, отличным от файла в репозитории, пакет обязан нести выбранную
 # версию — иначе имя пакета и экран Updates разойдутся.
@@ -248,6 +249,7 @@ cp "$WIN_BUILD_DIR/snake.exe" "$WIN_DIR/KSnake.exe"
 cp "$SDL_SRC/bin/SDL2.dll" "$WIN_DIR/"
 cp "$TTF_SRC/bin/SDL2_ttf.dll" "$WIN_DIR/"
 cp "$ROOT/assets/font.ttf" "$WIN_DIR/assets/font.ttf"
+cp -r "$ROOT/assets/sounds" "$WIN_DIR/assets/sounds"
 printf '%s\n' "$VERSION" > "$WIN_DIR/VERSION"
 cp "$ICON_ICO" "$WIN_DIR/ksnake.ico"
 
@@ -260,8 +262,21 @@ cat > "$WIN_DIR/KSnake.rc" <<'EOF'
 103 RCDATA "SDL2_ttf.dll"
 104 RCDATA "assets/font.ttf"
 105 RCDATA "VERSION"
+106 RCDATA "assets/sounds/eat.wav"
+107 RCDATA "assets/sounds/gameover.wav"
+108 RCDATA "assets/sounds/win.wav"
+109 RCDATA "assets/sounds/menu_move.wav"
+110 RCDATA "assets/sounds/menu_select.wav"
+111 RCDATA "assets/sounds/start.wav"
+112 RCDATA "assets/sounds/pause.wav"
+113 RCDATA "assets/sounds/resume.wav"
+114 RCDATA "assets/sounds/restart.wav"
+115 RCDATA "assets/sounds/new_record.wav"
 EOF
-x86_64-w64-mingw32-windres -O coff "$WIN_DIR/KSnake.rc" -o "$WIN_DIR/KSnake.res"
+# windres ищет файлы из .rc сначала относительно текущего каталога; запуск
+# из staging-каталога гарантирует, что VERSION и звуки берутся из собранного
+# пакета, а не из файлов репозитория с тем же именем.
+( cd "$WIN_DIR" && x86_64-w64-mingw32-windres -O coff KSnake.rc -o KSnake.res )
 x86_64-w64-mingw32-g++ -O2 -s -municode -mwindows -static \
     "$ROOT/third_party/win_singlefile/singlefile.cpp" \
     "$WIN_DIR/KSnake.res" \

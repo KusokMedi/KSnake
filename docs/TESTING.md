@@ -35,19 +35,22 @@ SDL_VIDEODRIVER=dummy timeout 5 /tmp/ksb/snake --debug /tmp/snake.log >/dev/null
 grep '^END ' /tmp/snake.log
 ```
 
-Expected output includes `END score=0 screen=0`. `timeout` stops the window-less main
-loop, so the command returns `124`; SDL's default signal handling makes the game exit
-cleanly and write the `END` line. The log also contains `WIN minimum=400x360`,
-`VERSION ... from cwd`, `RENDERER driver=software vsync=0`, `TIMING vsync=0 refresh=60`
-and `FONT path=...` lines. `TIMING` reports whether real VSync is active and the
-monitor refresh rate used as the fallback frame limiter when VSync is unavailable.
+Expected output includes `END score=0 screen=0` and the optional audio line
+`AUDIO device freq=44100 channels=1 sounds=10/10` (or `AUDIO unavailable: ...` on a
+machine without an audio device — the game still starts and exits cleanly). `timeout`
+stops the window-less main loop, so the command returns `124`; SDL's default signal
+handling makes the game exit cleanly and write the `END` line. The log also contains
+`WIN minimum=400x360`, `VERSION ... from cwd`, `RENDERER driver=software vsync=0`,
+`TIMING vsync=0 refresh=60` and `FONT path=...` lines. `TIMING` reports whether real
+VSync is active and the monitor refresh rate used as the fallback frame limiter when
+VSync is unavailable.
 
 This test only proves that startup and teardown neither hang nor crash. It does **not**
 validate layout or visuals — use the visual matrix for that.
 
 ## 3. Unit tests
 
-There are three standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
+There are four standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
 returns non-zero when anything fails.
 
 ```bash
@@ -56,6 +59,11 @@ mkdir -p tests/build
 # Game logic (game.cpp has no SDL dependency)
 g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     tests/unit_game.cpp src/game.cpp -o tests/build/unit_game
+
+# Audio mixer (uses SDL_AUDIODRIVER=dummy and assets/sounds from the repo root)
+g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
+    tests/unit_audio.cpp src/audio.cpp \
+    -o tests/build/unit_audio $(pkg-config --cflags --libs sdl2) -pthread
 
 # util + version + storage (needs SDL for SDL_GetPrefPath/SDL_GetBasePath)
 g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
@@ -68,16 +76,21 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     -o tests/build/unit_update $(pkg-config --cflags --libs sdl2) -lSDL2_ttf -pthread
 
 SDL_VIDEODRIVER=dummy tests/build/unit_game
+SDL_AUDIODRIVER=dummy tests/build/unit_audio
 SDL_VIDEODRIVER=dummy tests/build/unit_util
 SDL_VIDEODRIVER=dummy tests/build/unit_update
 ```
 
-Observed results with the current sources: `unit_game` 103/0, `unit_util` 162/0,
-`unit_update` 83/0.
+Observed results with the current sources: `unit_game` 103/0, `unit_audio` 12/0,
+`unit_util` 162/0, `unit_update` 83/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
   previous-position snapshot used for smooth rendering.
+- `unit_audio` opens the dummy SDL audio device, verifies all ten WAV effects from
+  `assets/sounds/` load with positive durations, mixes every sound and a voice-pool
+  overflow burst, checks shutdown/reinit, and verifies graceful failure when sound files
+  are absent (run it from the repository root).
 - `unit_update` substitutes a script named `curl` early on `PATH`, so `http_get` reads
   local files instead of touching the network; it covers cache restore, the 5-minute
   freshness window, the 8-hour background cycle, poll transitions, `mark_checked` and

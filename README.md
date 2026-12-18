@@ -20,6 +20,9 @@ Read this in [Русский](README_RU.md).
   speed and collisions run on a fixed timer independent of the frame rate
 - The snake body fades along its length from the bright head to the darker tail
 - Keyboard and mouse controls (menu selection, clickable on-screen buttons)
+- Sound effects for eating, Game Over, victory, menu navigation/selection, start,
+  pause/resume, restart and a new best score (CC0 assets from Kenney, played through
+  SDL2 audio; without an audio device or sound files the game runs silently)
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
@@ -114,7 +117,7 @@ file itself is not changed). Local artifacts are written to `final_build/<VERSIO
 
 - `KSnake-<VERSION>-x86_64.AppImage`
 - `KSnake-<VERSION>-windows-x86_64.exe` — self-contained: the game, both SDL2 DLLs,
-  the font and `VERSION` are embedded as Windows resources
+  the font, sound effects and `VERSION` are embedded as Windows resources
 
 This only builds the files locally. Publishing a release (Git tags, uploads) is a
 separate, manual step and is not done by the script.
@@ -138,6 +141,7 @@ KSnake/
 │   ├── main.cpp         # composition root: SDL init, input, main loop
 │   ├── config.h         # field/window constants, minimum size, font paths
 │   ├── game.h/.cpp      # snake logic: field, turns, step, collisions (no SDL)
+│   ├── audio.h/.cpp     # SDL2 audio mixer and WAV sound effects
 │   ├── ui.h/.cpp        # fonts, UI scale, layout, drawing primitives, text cache
 │   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, updates
 │   ├── update.h/.cpp    # update check: cache, background thread, GitHub API
@@ -150,6 +154,8 @@ KSnake/
 │   ├── font.ttf         # font
 │   ├── ksnake.svg       # icon source
 │   ├── ksnake-*.png     # rendered icon sizes 16-512
+│   ├── ksnake-icon.bmp  # window icon for Linux
+│   ├── sounds/          # CC0 WAV sound effects and license note
 │   ├── ksnake.ico       # Windows icon
 │   └── make_icons.sh    # regenerate PNG/ICO from ksnake.svg
 ├── third_party/
@@ -197,7 +203,8 @@ Corresponding Source under the GPL: the same terms apply to the binaries, and th
 needed to build and modify them is available here.
 
 Bundled third-party components keep their own licenses: SDL2 and SDL2_ttf (zlib license),
-nlohmann/json (`third_party/nlohmann/json.hpp`, MIT) and the JetBrains Mono font
+nlohmann/json (`third_party/nlohmann/json.hpp`, MIT), sound effects from Kenney
+(`assets/sounds/`, CC0 1.0, see `assets/sounds/LICENSE.txt`) and the JetBrains Mono font
 (`assets/font.ttf`, SIL Open Font License 1.1).
 
 ## Support

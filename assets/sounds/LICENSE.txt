@@ -1,0 +1,25 @@
+Sound effects in this directory come from Kenney (https://kenney.nl) packs
+released under the Creative Commons Zero (CC0 1.0) public domain dedication:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original packs:
+- Digital Audio (https://kenney.nl/assets/digital-audio)
+- Interface Sounds (https://kenney.nl/assets/interface-sounds)
+- Music Jingles (https://kenney.nl/assets/music-jingles)
+- UI Audio (https://kenney.nl/assets/ui-audio)
+
+Attribution is not required by CC0, but credit is given to Kenney Vleugels
+(Kenney.nl). The original .ogg files were converted to mono 16-bit 44.1 kHz
+WAV for playback with the SDL2 audio API.
+
+File mapping:
+- eat.wav          Digital Audio / pepSound3.ogg
+- gameover.wav     Music Jingles / 8-Bit jingles / jingles_NES07.ogg
+- win.wav          Music Jingles / 8-Bit jingles / jingles_NES12.ogg
+- menu_move.wav    UI Audio / rollover2.ogg
+- menu_select.wav  Interface Sounds / click_001.ogg
+- start.wav        Digital Audio / phaseJump3.ogg
+- pause.wav        Digital Audio / phaserDown2.ogg
+- resume.wav       Digital Audio / phaserUp5.ogg
+- restart.wav      Digital Audio / phaseJump1.ogg
+- new_record.wav   Digital Audio / powerUp1.ogg

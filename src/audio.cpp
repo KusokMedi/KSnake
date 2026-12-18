@@ -1,0 +1,253 @@
+#include "audio.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+
+namespace ks {
+namespace {
+
+// Порядок обязан совпадать с enum class SoundId.
+constexpr const char* SOUND_FILES[] = {
+    "eat.wav", "gameover.wav", "win.wav", "menu_move.wav", "menu_select.wav",
+    "start.wav", "pause.wav", "resume.wav", "restart.wav", "new_record.wav",
+};
+static_assert(sizeof(SOUND_FILES) / sizeof(SOUND_FILES[0]) ==
+                  static_cast<size_t>(SoundId::Count),
+              "SOUND_FILES must match SoundId");
+
+std::string find_asset(const char* rel) {
+    if (FILE* f = std::fopen(rel, "rb")) {
+        std::fclose(f);
+        return rel;
+    }
+    if (char* base = SDL_GetBasePath()) {
+        std::string cand = std::string(base) + rel;
+        SDL_free(base);
+        if (FILE* f = std::fopen(cand.c_str(), "rb")) {
+            std::fclose(f);
+            return cand;
+        }
+    }
+    return rel;
+}
+
+}  // namespace
+
+Audio::~Audio() { shutdown(); }
+
+bool Audio::init(LogFn log) {
+    log_ = std::move(log);
+    shutdown();
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+        if (log_) log_("AUDIO unavailable: " + std::string(SDL_GetError()));
+        return false;
+    }
+    audio_subsystem_ = true;
+
+    SDL_AudioSpec want{};
+    want.freq = 44100;
+    want.format = AUDIO_S16SYS;
+    want.channels = 1;
+    want.samples = 1024;
+    want.callback = &Audio::sdl_callback;
+    want.userdata = this;
+    device_ = SDL_OpenAudioDevice(nullptr, 0, &want, &have_,
+                                  SDL_AUDIO_ALLOW_FREQUENCY_CHANGE |
+                                      SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
+    if (device_ == 0) {
+        if (log_) log_("AUDIO device failed: " + std::string(SDL_GetError()));
+        shutdown();
+        return false;
+    }
+    if (have_.format != AUDIO_S16SYS || have_.channels < 1 || have_.freq < 1) {
+        if (log_) log_("AUDIO unsupported format");
+        shutdown();
+        return false;
+    }
+
+    loaded_count_ = 0;
+    for (Voice& v : voices_) v = Voice{};
+    played_frames_ = 0;
+    for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
+        std::string rel = std::string("assets/sounds/") + SOUND_FILES[i];
+        std::string path = find_asset(rel.c_str());
+        std::string error;
+        if (!load_sound(sounds_[i], path, error)) {
+            if (log_) log_("AUDIO load failed path=" + path + " error=" + error);
+            continue;
+        }
+        ++loaded_count_;
+    }
+
+    SDL_PauseAudioDevice(device_, 0);
+    if (log_) {
+        log_("AUDIO device freq=" + std::to_string(have_.freq) +
+             " channels=" + std::to_string(have_.channels) +
+             " sounds=" + std::to_string(loaded_count_) + "/" +
+             std::to_string(static_cast<int>(SoundId::Count)));
+    }
+    if (loaded_count_ == 0) {
+        shutdown();
+        return false;
+    }
+    return true;
+}
+
+void Audio::shutdown() {
+    if (device_ != 0) {
+        SDL_CloseAudioDevice(device_);
+        device_ = 0;
+    }
+    for (Sound& s : sounds_) s.pcm.clear();
+    for (Voice& v : voices_) v = Voice{};
+    played_frames_ = 0;
+    loaded_count_ = 0;
+    have_ = SDL_AudioSpec{};
+    if (audio_subsystem_) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        audio_subsystem_ = false;
+    }
+}
+
+uint32_t Audio::duration_ms(SoundId id) const {
+    const int index = static_cast<int>(id);
+    if (index < 0 || index >= static_cast<int>(SoundId::Count) || !available() ||
+        have_.freq < 1 || have_.channels < 1) {
+        return 0;
+    }
+    const size_t frames = sounds_[index].pcm.size() / static_cast<size_t>(have_.channels);
+    return static_cast<uint32_t>(frames * 1000ULL / static_cast<uint64_t>(have_.freq));
+}
+
+void Audio::sdl_callback(void* userdata, Uint8* stream, int len) {
+    static_cast<Audio*>(userdata)->mix(stream, len);
+}
+
+bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error) {
+    SDL_AudioSpec spec{};
+    Uint8* buf = nullptr;
+    Uint32 len = 0;
+    if (SDL_LoadWAV(file.c_str(), &spec, &buf, &len) == nullptr || buf == nullptr) {
+        error = SDL_GetError();
+        return false;
+    }
+    if (len == 0) {
+        SDL_FreeWAV(buf);
+        error = "empty WAV";
+        return false;
+    }
+
+    SDL_AudioCVT cvt{};
+    const int needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
+                                         have_.format, have_.channels, have_.freq);
+    if (needed < 0) {
+        SDL_FreeWAV(buf);
+        error = SDL_GetError();
+        return false;
+    }
+
+    const Uint8* data = buf;
+    Uint32 data_len = len;
+    if (needed == 1) {
+        cvt.len = len;
+        cvt.buf = static_cast<Uint8*>(SDL_malloc(static_cast<size_t>(len) * cvt.len_mult));
+        if (!cvt.buf) {
+            SDL_FreeWAV(buf);
+            error = "out of memory";
+            return false;
+        }
+        std::memcpy(cvt.buf, buf, len);
+        SDL_ConvertAudio(&cvt);
+        data = cvt.buf;
+        data_len = static_cast<Uint32>(cvt.len_cvt);
+    }
+
+    const bool aligned = (data_len % sizeof(int16_t)) == 0;
+    if (!aligned || data_len == 0) {
+        if (needed == 1) SDL_free(cvt.buf);
+        SDL_FreeWAV(buf);
+        error = "invalid converted length";
+        return false;
+    }
+    sound.pcm.resize(data_len / sizeof(int16_t));
+    std::memcpy(sound.pcm.data(), data, data_len);
+    if (needed == 1) SDL_free(cvt.buf);
+    SDL_FreeWAV(buf);
+    return true;
+}
+
+void Audio::play(SoundId id, uint32_t delay_ms) {
+    const int index = static_cast<int>(id);
+    if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
+        sounds_[index].pcm.empty()) {
+        return;
+    }
+
+    SDL_LockAudioDevice(device_);
+    int slot = -1;
+    for (int i = 0; i < kMaxVoices; ++i) {
+        if (!voices_[i].active) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        // Все голоса заняты: забираем тот, которому осталось меньше всего.
+        size_t best_remaining = std::numeric_limits<size_t>::max();
+        const size_t channels = static_cast<size_t>(have_.channels);
+        for (int i = 0; i < kMaxVoices; ++i) {
+            const size_t total = voices_[i].sound->pcm.size() / channels;
+            const size_t remaining = total > voices_[i].frame ? total - voices_[i].frame : 0;
+            if (remaining < best_remaining) {
+                best_remaining = remaining;
+                slot = i;
+            }
+        }
+    }
+    Voice& voice = voices_[slot];
+    voice.active = true;
+    voice.sound = &sounds_[index];
+    voice.frame = 0;
+    voice.start_frame =
+        played_frames_ + static_cast<uint64_t>(delay_ms) * static_cast<uint64_t>(have_.freq) / 1000ULL;
+    SDL_UnlockAudioDevice(device_);
+}
+
+void Audio::mix(Uint8* stream, int len) {
+    std::memset(stream, 0, static_cast<size_t>(len));
+    int16_t* out = reinterpret_cast<int16_t*>(stream);
+    const size_t channels = static_cast<size_t>(have_.channels);
+    const size_t frames = static_cast<size_t>(len) / (sizeof(int16_t) * channels);
+    if (frames == 0) return;
+
+    for (int v = 0; v < kMaxVoices; ++v) {
+        Voice& voice = voices_[v];
+        if (!voice.active || !voice.sound) continue;
+        const size_t total_frames = voice.sound->pcm.size() / channels;
+        if (voice.start_frame > played_frames_ + frames) continue;
+
+        for (size_t f = 0; f < frames; ++f) {
+            const uint64_t abs_frame = played_frames_ + f;
+            if (abs_frame < voice.start_frame) continue;
+            if (voice.frame >= total_frames) {
+                voice.active = false;
+                break;
+            }
+            for (size_t c = 0; c < channels; ++c) {
+                const int32_t mixed = static_cast<int32_t>(out[f * channels + c]) +
+                                      static_cast<int32_t>(
+                                          voice.sound->pcm[voice.frame * channels + c]);
+                const int32_t clamped =
+                    mixed < -32768 ? -32768 : (mixed > 32767 ? 32767 : mixed);
+                out[f * channels + c] = static_cast<int16_t>(clamped);
+            }
+            ++voice.frame;
+        }
+        if (voice.frame >= total_frames) voice.active = false;
+    }
+    played_frames_ += frames;
+}
+
+}  // namespace ks

@@ -1,10 +1,10 @@
 // KSnake single-file launcher for Windows.
 //
-// The game exe, SDL2.dll, SDL2_ttf.dll, assets/font.ttf and VERSION are
-// embedded into this binary as RCDATA resources (see build_release.sh).
-// At startup they are extracted to a temporary folder and the game is
-// launched from there, so the result behaves like a normal folder install
-// but ships as a single .exe. Scores are kept in %APPDATA% by the game
+// The game exe, SDL2.dll, SDL2_ttf.dll, assets/font.ttf, assets/sounds/*.wav
+// and VERSION are embedded into this binary as RCDATA resources (see
+// build_release.sh). At startup they are extracted to a temporary folder and
+// the game is launched from there, so the result behaves like a normal folder
+// install but ships as a single .exe. Scores are kept in %APPDATA% by the game
 // (SDL_GetPrefPath), so nothing is lost when the temp folder is removed.
 
 #ifndef UNICODE
@@ -27,6 +27,12 @@ const int RC_SDL2 = 102;
 const int RC_SDL2TTF = 103;
 const int RC_FONT = 104;
 const int RC_VERSION = 105;
+const int RC_SOUND_FIRST = 106;
+const wchar_t* const kSoundFiles[] = {
+    L"eat.wav",     L"gameover.wav", L"win.wav",      L"menu_move.wav", L"menu_select.wav",
+    L"start.wav",   L"pause.wav",    L"resume.wav",   L"restart.wav",   L"new_record.wav",
+};
+const int RC_SOUND_COUNT = static_cast<int>(sizeof(kSoundFiles) / sizeof(kSoundFiles[0]));
 
 bool extract_resource(int id, const std::wstring& dest) {
     HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -60,7 +66,11 @@ void remove_extracted(const std::wstring& dir) {
     for (const wchar_t* name : kFiles) {
         DeleteFileW((dir + L"\\" + name).c_str());
     }
+    for (const wchar_t* name : kSoundFiles) {
+        DeleteFileW((dir + L"\\assets\\sounds\\" + name).c_str());
+    }
     DeleteFileW((dir + L"\\assets\\font.ttf").c_str());
+    RemoveDirectoryW((dir + L"\\assets\\sounds").c_str());
     RemoveDirectoryW((dir + L"\\assets").c_str());
     RemoveDirectoryW(dir.c_str());
 }
@@ -115,7 +125,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                         1);
     }
 
-    if (!make_dir(dir + L"\\assets")) {
+    if (!make_dir(dir + L"\\assets") || !make_dir(dir + L"\\assets\\sounds")) {
         remove_extracted(dir);
         return fail_box(L"KSnake could not unpack its files to the temporary folder.", 2);
     }
@@ -137,6 +147,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return fail_box(L"KSnake could not unpack its files to the temporary folder.\n\n"
                         L"Missing resource: " + std::to_wstring(item.id),
                         item.err);
+    }
+    for (int i = 0; i < RC_SOUND_COUNT; ++i) {
+        const int id = RC_SOUND_FIRST + i;
+        if (extract_resource(id, dir + L"\\assets\\sounds\\" + kSoundFiles[i])) continue;
+        remove_extracted(dir);
+        return fail_box(L"KSnake could not unpack its files to the temporary folder.\n\n"
+                        L"Missing resource: " + std::to_wstring(id),
+                        9);
     }
 
     const wchar_t* raw = GetCommandLineW();

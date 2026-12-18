@@ -21,6 +21,7 @@
 #include <random>
 #include <string>
 
+#include "audio.h"
 #include "config.h"
 #include "game.h"
 #include "screens.h"
@@ -251,6 +252,11 @@ int run(int argc, char* argv[]) {
         return -1;
     }
 
+    // Звук необязателен: при отсутствии аудиоустройства или файлов эффектов
+    // игра продолжает работать без звука.
+    Audio audio;
+    audio.init(log_line);
+
     Game game(seed);
     ScreenState screen_state;
 
@@ -388,6 +394,13 @@ int run(int argc, char* argv[]) {
         paused = false;
         game_over_active = !won;
         game_won_active = won;
+        const bool new_record = game.score() > best_score && game.score() > 0;
+        const SoundId main_sound = won ? SoundId::Win : SoundId::GameOver;
+        audio.play(main_sound);
+        if (new_record) {
+            // Отдельный звук рекорда звучит после основного джингла, а не поверх.
+            audio.play(SoundId::NewRecord, audio.duration_ms(main_sound));
+        }
         record_score(game.score());
     };
 
@@ -401,6 +414,7 @@ int run(int argc, char* argv[]) {
                 if (out.kind == StepKind::AteFood) {
                     log_event("FOOD x=%d y=%d score=%d interval=%u", game.food().x,
                               game.food().y, out.score, out.move_interval);
+                    audio.play(SoundId::Eat);
                 }
                 return true;
             case StepKind::Won:
@@ -453,6 +467,7 @@ int run(int argc, char* argv[]) {
                 screen_state.screen = Screen::Game;
                 screen_state.overlay_hover = -1;
                 screen_state.overlay_button_count = 0;
+                audio.play(SoundId::Restart);
                 log_event("RESTART score=%d", game.score());
                 break;
             case HintAction::Continue:
@@ -460,6 +475,7 @@ int run(int argc, char* argv[]) {
                     game_to_menu();
                 } else {
                     paused = false;
+                    audio.play(SoundId::Resume);
                 }
                 break;
             case HintAction::Menu:
@@ -478,6 +494,7 @@ int run(int argc, char* argv[]) {
 
     auto activate = [&](int index) {
         if (index < 0 || index >= MENU_COUNT) return;
+        audio.play(index == MENU_PLAY ? SoundId::Start : SoundId::MenuSelect);
         if (index == MENU_PLAY) {
             game.reset();
             paused = false;
@@ -620,7 +637,10 @@ int run(int argc, char* argv[]) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
                     for (int i = 0; i < MENU_COUNT; ++i) {
                         if (SDL_PointInRect(&pt, &ml.buttons[i])) {
-                            screen_state.menu_index = i;
+                            if (screen_state.menu_index != i) {
+                                screen_state.menu_index = i;
+                                audio.play(SoundId::MenuMove);
+                            }
                             break;
                         }
                     }
@@ -705,9 +725,11 @@ int run(int argc, char* argv[]) {
                         case SDL_SCANCODE_UP:
                             screen_state.menu_index =
                                 (screen_state.menu_index + MENU_COUNT - 1) % MENU_COUNT;
+                            audio.play(SoundId::MenuMove);
                             break;
                         case SDL_SCANCODE_DOWN:
                             screen_state.menu_index = (screen_state.menu_index + 1) % MENU_COUNT;
+                            audio.play(SoundId::MenuMove);
                             break;
                         case SDL_SCANCODE_RETURN:
                         case SDL_SCANCODE_SPACE:
@@ -776,6 +798,7 @@ int run(int argc, char* argv[]) {
                             case SDL_SCANCODE_D: game.queue_turn(1, 0); break;
                             case SDL_SCANCODE_ESCAPE:
                                 paused = true;
+                                audio.play(SoundId::Pause);
                                 log_event("PAUSE on");
                                 break;
                             default:
@@ -858,6 +881,7 @@ int run(int argc, char* argv[]) {
     }
 
     live_redraw_uninstall();
+    audio.shutdown();
     ui.destroy();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

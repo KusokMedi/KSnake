@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Sound effects for eating, Game Over, victory, menu navigation/selection, start,
+  pause/resume, restart and a new best score, mixed through SDL2 audio (no new
+  libraries); missing audio devices or files leave the game silent without failing.
+- CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
+  license note, packaged into the AppImage and embedded into the single-file
+  Windows executable.
+
 ### Changed
 
 ### Fixed
@@ -22,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   replaced with a valid record on the next save.
 - `build_release.sh` now generates the packaged `VERSION` from the selected release
   version instead of copying the repository file, so the in-game version matches the
-  artifact name when a version argument is passed.
+  artifact name when a version argument is passed; `windres` also runs from the Windows
+  staging folder so the embedded `VERSION` and sound files come from the package.
 
 ### Removed
