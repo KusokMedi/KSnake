@@ -42,7 +42,7 @@ public:
     void play(SoundId id);
 
 private:
-    static constexpr int kMaxVoices = 100;
+    static constexpr int kMaxVoices = 5;
 
     struct Sound {
         // PCM уже в формате открытого устройства.
