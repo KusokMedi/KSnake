@@ -439,6 +439,7 @@ int run(int argc, char* argv[]) {
     };
 
     uint64_t last_settings_save_fail_ms = 0;
+    uint64_t last_settings_preview_ms = 0;
     auto apply_vsync_setting = [&]() {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
         const int want = settings.vsync ? 1 : 0;
@@ -475,7 +476,14 @@ int run(int argc, char* argv[]) {
     auto settings_changed = [&](bool preview) {
         apply_settings_to_audio();
         persist_settings();
-        if (preview) audio.play(SoundId::Click, true);
+        if (preview) {
+            const uint64_t ticks = SDL_GetTicks64();
+            if (last_settings_preview_ms == 0 ||
+                ticks - last_settings_preview_ms >= 100) {
+                audio.play(SoundId::Click, true);
+                last_settings_preview_ms = ticks;
+            }
+        }
     };
     auto set_setting_from_x = [&](int item, int x) -> bool {
         if (settings_item_dimmed(settings, item)) return false;
