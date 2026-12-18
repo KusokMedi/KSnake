@@ -1,0 +1,84 @@
+#include "settings.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+
+#include "util.h"
+
+namespace ks {
+
+using json = nlohmann::json;
+
+namespace {
+
+bool read_int_field(const json& j, const char* key, int& out) {
+    auto it = j.find(key);
+    if (it == j.end() || !it->is_number()) return false;
+    try {
+        out = it->get<int>();
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
+bool read_bool_field(const json& j, const char* key, bool& out) {
+    auto it = j.find(key);
+    if (it == j.end() || !it->is_boolean()) return false;
+    out = it->get<bool>();
+    return true;
+}
+
+}  // namespace
+
+Settings default_settings() { return Settings{}; }
+
+Settings sanitize_settings(Settings s) {
+    s.volume = std::clamp(s.volume, SETTINGS_VOLUME_MIN, SETTINGS_VOLUME_MAX);
+    s.pitch_percent = std::clamp(s.pitch_percent, SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
+    return s;
+}
+
+SettingsLoadResult load_settings(const std::string& path) {
+    SettingsLoadResult res;
+    std::string body;
+    if (!read_text_file(path, body)) return res;
+    try {
+        const json j = json::parse(body);
+        if (!j.is_object()) {
+            res.corrupt = true;
+            return res;
+        }
+        Settings s = default_settings();
+        int v = s.volume;
+        if (read_int_field(j, "volume", v)) s.volume = v;
+        bool b = s.muted;
+        if (read_bool_field(j, "muted", b)) s.muted = b;
+        b = s.pitch_enabled;
+        if (read_bool_field(j, "pitch_enabled", b)) s.pitch_enabled = b;
+        v = s.pitch_percent;
+        if (read_int_field(j, "pitch_percent", v)) s.pitch_percent = v;
+        b = s.fullscreen_on_start;
+        if (read_bool_field(j, "fullscreen_on_start", b)) s.fullscreen_on_start = b;
+        res.settings = sanitize_settings(s);
+        res.loaded = true;
+        return res;
+    } catch (...) {
+        res.corrupt = true;
+        return res;
+    }
+}
+
+bool save_settings(const std::string& path, const Settings& input) {
+    const Settings s = sanitize_settings(input);
+    json j;
+    j["volume"] = s.volume;
+    j["muted"] = s.muted;
+    j["pitch_enabled"] = s.pitch_enabled;
+    j["pitch_percent"] = s.pitch_percent;
+    j["fullscreen_on_start"] = s.fullscreen_on_start;
+    return write_text_file(path, j.dump(2) + "\n");
+}
+
+}  // namespace ks

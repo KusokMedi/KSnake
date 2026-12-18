@@ -21,10 +21,15 @@ Read this in [Русский](README_RU.md).
 - The snake body fades along its length from the bright head to the darker tail
 - Keyboard and mouse controls (menu selection, clickable on-screen buttons)
 - Hover and click sound effects for on-screen buttons and links (main menu,
-  pause/Game Over buttons, clickable hints, Credits links, Updates release button);
-  each overlapping repeat of the same sound starts quieter and every play gets a
-  slight random pitch variation (~±6%) (CC0 assets from Kenney, played through SDL2
-  audio; without an audio device or sound files the game runs silently)
+  pause/Game Over buttons, clickable hints, Credits links, Settings controls,
+  Updates release button); each overlapping repeat of the same sound starts quieter
+  and every play gets a slight random pitch variation (~±6%) (CC0 assets from
+  Kenney, played through SDL2 audio; without an audio device or sound files the
+  game runs silently)
+- Settings screen: master volume 0–100% in 1% steps, mute, pitch variation
+  on/off and range 0–15%, and fullscreen-on-start; changes apply and autosave to
+  `settings.json` immediately. Change sliders and toggles by click, drag or the
+  mouse wheel; `Esc` or the `Back` button returns to the menu
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
@@ -67,7 +72,10 @@ Every other on-screen hint (`Enter to exit`, `Any key to return`, ...) is clicka
 as well: hover to highlight it, click to run that action.
 
 The main menu supports both arrow keys + `Enter` and mouse. Menu items are also reachable with `1`-`6`.
-`Skins` and `Settings` are placeholders and currently show `Coming soon..`.
+`Skins` is a placeholder and currently shows `Coming soon..`.
+`Settings` opens its own screen: click a slider or drag it, use the mouse wheel over a row,
+or click a toggle to switch it. Every change previews the click sound immediately and is
+saved to `settings.json`; `Esc` or the `Back` button returns to the menu.
 
 ## Requirements
 
@@ -145,7 +153,8 @@ KSnake/
 │   ├── game.h/.cpp      # snake logic: field, turns, step, collisions (no SDL)
 │   ├── audio.h/.cpp     # SDL2 audio mixer and WAV sound effects
 │   ├── ui.h/.cpp        # fonts, UI scale, layout, drawing primitives, text cache
-│   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, updates
+│   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, settings, updates
+│   ├── settings.h/.cpp  # settings.json load/save and validation
 │   ├── update.h/.cpp    # update check: cache, background thread, GitHub API
 │   ├── storage.h/.cpp   # pref dir, scores.json
 │   ├── version.h/.cpp   # VERSION file loading

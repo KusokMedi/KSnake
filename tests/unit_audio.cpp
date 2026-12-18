@@ -67,7 +67,28 @@ int main() {
     check(audio.loaded_count() == 0, "shutdown clears loaded sounds");
     check(audio.duration_ms(SoundId::Hover) == 0, "duration is zero when shut down");
 
+    // Громкость, mute и Pitch-настройки: значения хранятся и ограничиваются.
+    audio.set_volume(40);
+    audio.set_muted(true);
+    audio.set_pitch_enabled(false);
+    audio.set_pitch_percent(9);
+    check(audio.volume_percent() == 40 && audio.muted() &&
+              !audio.pitch_enabled() && audio.pitch_percent() == 9,
+          "settings setters store values before init");
+    audio.set_volume(150);
+    audio.set_pitch_percent(-4);
+    check(audio.volume_percent() == 100 && audio.pitch_percent() == 0,
+          "settings setters clamp out-of-range values");
+
     check(audio.init(log), "audio can be reinitialized");
+    audio.set_volume(50);
+    audio.set_muted(false);
+    audio.set_pitch_enabled(true);
+    audio.set_pitch_percent(6);
+    check(audio.available() && audio.volume_percent() == 50 && !audio.muted() &&
+              audio.pitch_enabled() && audio.pitch_percent() == 6,
+          "settings setters work with an open audio device");
+    audio.play(SoundId::Hover);
     audio.shutdown();
 
     // Без файлов эффектов подсистема должна корректно отключиться, не роняя игру.

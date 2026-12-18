@@ -50,7 +50,7 @@ validate layout or visuals — use the visual matrix for that.
 
 ## 3. Unit tests
 
-There are four standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
+There are five standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
 returns non-zero when anything fails.
 
 ```bash
@@ -65,6 +65,11 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     tests/unit_audio.cpp src/audio.cpp \
     -o tests/build/unit_audio $(pkg-config --cflags --libs sdl2) -pthread
 
+# Settings persistence and validation (settings.json)
+g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
+    tests/unit_settings.cpp src/settings.cpp src/util.cpp \
+    -o tests/build/unit_settings
+
 # util + version + storage (needs SDL for SDL_GetPrefPath/SDL_GetBasePath)
 g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     tests/unit_util.cpp src/util.cpp src/version.cpp src/storage.cpp \
@@ -77,20 +82,25 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
 
 SDL_VIDEODRIVER=dummy tests/build/unit_game
 SDL_AUDIODRIVER=dummy tests/build/unit_audio
+tests/build/unit_settings
 SDL_VIDEODRIVER=dummy tests/build/unit_util
 SDL_VIDEODRIVER=dummy tests/build/unit_update
 ```
 
-Observed results with the current sources: `unit_game` 103/0, `unit_audio` 12/0,
-`unit_util` 162/0, `unit_update` 83/0.
+Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
+`unit_settings` 26/0, `unit_util` 162/0, `unit_update` 83/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
   previous-position snapshot used for smooth rendering.
 - `unit_audio` opens the dummy SDL audio device, verifies both WAV effects from
   `assets/sounds/` load with positive durations, mixes every sound and a voice-pool
-  overflow burst, checks shutdown/reinit, and verifies graceful failure when sound files
-  are absent (run it from the repository root).
+  overflow burst, checks shutdown/reinit, validates volume/mute/pitch setters and
+  clamping, and verifies graceful failure when sound files are absent (run it from the
+  repository root).
+- `unit_settings` covers defaults (volume 75%, mute off, pitch variation on at 6%,
+  fullscreen-on-start off), clamping, save/load round-trip, partial/invalid fields,
+  corrupt or non-object JSON, and save failure to a missing directory.
 - `unit_update` substitutes a script named `curl` early on `PATH`, so `http_get` reads
   local files instead of touching the network; it covers cache restore, the 5-minute
   freshness window, the 8-hour background cycle, poll transitions, `mark_checked` and
@@ -134,7 +144,8 @@ Sections:
 
 > The harness uses the real preference directory `$HOME/.local/share/KSnake/KSnake`
 > and deletes `update_check.txt` there; section 9 copies `scores.json`. Do not point it
-> at data you cannot reproduce.
+> at data you cannot reproduce. `settings.json` there is only read; if absent the game
+> uses defaults.
 
 ## 5. Visual matrix
 
@@ -147,12 +158,12 @@ instrumented build and checks each frame with `check_shot.py`.
 ```
 
 Default sizes: `400x360 640x480 960x540 1280x720 1920x1080 3840x2160`. The full
-default run is slow on the software renderer (six sizes × eleven screens, and
+default run is slow on the software renderer (six sizes × twelve screens, and
 3840x2160 alone takes minutes), so routine checks should pass the representative
 subset `"400x360 960x540 1920x1080"` and reserve the full matrix for explicit
 requests.
-Screens: `menu game pause gameover won credits update update_ok update_ahead update_check
-update_fail`.
+Screens: `menu game pause gameover won credits settings update update_ok update_ahead
+update_check update_fail`.
 
 For each combination it requires `edge=0` (no light pixels on the frame boundary) and
 that the captured BMP dimensions equal the requested size. It writes BMPs and logs to
@@ -187,8 +198,8 @@ Environment variables:
 | `KS_SHOTS` | comma-separated frame numbers to capture |
 | `KS_SOFT` | `1` renders offscreen at exactly `WIN_W x WIN_H` via `SDL_CreateSoftwareRenderer` |
 
-`KS_SCREEN` values: `menu`, `game`, `pause`, `gameover`, `won`, `credits`, `update`,
-`update_ok`, `update_ahead`, `update_check`, `update_fail`.
+`KS_SCREEN` values: `menu`, `game`, `pause`, `gameover`, `won`, `credits`, `settings`,
+`update`, `update_ok`, `update_ahead`, `update_check`, `update_fail`.
 
 `KS_SOFT=1` must be set for deterministic dimension checks: on a real window the
 compositor (e.g. Hyprland through XWayland) may resize the window to 960x540, so the

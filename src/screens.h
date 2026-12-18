@@ -10,7 +10,9 @@
 
 namespace ks {
 
-enum class Screen { Menu, Game, ExitPrompt, Credits, Update };
+struct Settings;
+
+enum class Screen { Menu, Game, ExitPrompt, Credits, Update, Settings };
 
 enum class HintAction { None, Restart, Continue, Menu, Confirm, Cancel };
 
@@ -29,6 +31,15 @@ constexpr int MENU_CREDITS = 3;
 constexpr int MENU_UPDATES = 4;
 constexpr int MENU_EXIT = 5;
 constexpr int MENU_COUNT = 6;
+
+// Строки экрана Settings: 0..4 — настройки, 5 — кнопка Back.
+constexpr int SETTING_VOLUME = 0;
+constexpr int SETTING_MUTE = 1;
+constexpr int SETTING_PITCH_ENABLED = 2;
+constexpr int SETTING_PITCH_RANGE = 3;
+constexpr int SETTING_FULLSCREEN = 4;
+constexpr int SETTING_BACK = 5;
+constexpr int SETTING_COUNT = 6;
 
 struct MenuItem {
     const char* label;
@@ -70,6 +81,10 @@ struct ScreenState {
     int overlay_button_count = 0;
     int update_link_hover = -1;
     SDL_Rect update_link_hit = {0, 0, 0, 0};
+    int settings_hover = -1;
+    int settings_drag = -1;
+    SDL_Rect settings_rects[SETTING_COUNT] = {};
+    SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect hint_rects[MAX_HINTS] = {};
     HintAction hint_actions[MAX_HINTS] = {};
     int hint_count = 0;
@@ -80,6 +95,7 @@ struct ScreenState {
 struct ScreenFrame {
     const Game* game = nullptr;
     const UpdateChecker* updates = nullptr;
+    const Settings* settings = nullptr;
     const std::string* app_version = nullptr;
     int score = 0;
     Uint32 igt_ms = 0;
@@ -107,6 +123,10 @@ int hint_at(const ScreenState& st, const SDL_Point* pt, Screen screen);
 int overlay_at(const ScreenState& st, const SDL_Point* pt, Screen screen, bool paused,
                bool game_over, bool won);
 void credit_link_rects(const Ui& ui, int win_w, int win_h, SDL_Rect rects[CREDIT_LINK_COUNT]);
+int settings_at(const ScreenState& st, const SDL_Point* pt);
+bool settings_is_slider(int item);
+int settings_slider_max(int item);
+int settings_slider_value_at(const ScreenState& st, int item, int x);
 
 void render_screen(Ui& ui, ScreenState& st, const ScreenFrame& f);
 

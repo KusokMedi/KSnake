@@ -1,0 +1,129 @@
+// Юнит-тесты settings.json KSnake.
+// Сборка и запуск: см. docs/TESTING.md (раздел 3).
+#include <cstdio>
+#include <string>
+
+#include "../src/settings.h"
+#include "../src/util.h"
+
+using namespace ks;
+
+namespace {
+
+int g_pass = 0;
+int g_fail = 0;
+
+void check(bool ok, const std::string& what) {
+    if (ok) {
+        ++g_pass;
+    } else {
+        ++g_fail;
+        std::printf("FAIL: %s\n", what.c_str());
+    }
+}
+
+std::string tmp_path(const char* name) {
+    return std::string("/tmp/ks_unit_settings_") + name;
+}
+
+void test_defaults() {
+    const Settings s = default_settings();
+    check(s.volume == SETTINGS_VOLUME_DEFAULT && s.volume == 75, "default volume is 75");
+    check(!s.muted, "default mute is off");
+    check(s.pitch_enabled, "default pitch variation is enabled");
+    check(s.pitch_percent == SETTINGS_PITCH_DEFAULT && s.pitch_percent == 6,
+          "default pitch range is 6%");
+    check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
+}
+
+void test_sanitize() {
+    Settings s;
+    s.volume = -10;
+    s.pitch_percent = -3;
+    s = sanitize_settings(s);
+    check(s.volume == 0 && s.pitch_percent == 0, "negative values clamp to zero");
+
+    s.volume = 150;
+    s.pitch_percent = 99;
+    s = sanitize_settings(s);
+    check(s.volume == 100 && s.pitch_percent == 15, "large values clamp to maximum");
+}
+
+void test_missing() {
+    const std::string path = tmp_path("missing.json");
+    remove_file(path);
+    const SettingsLoadResult r = load_settings(path);
+    check(!r.loaded && !r.corrupt, "missing file is not loaded and not corrupt");
+    check(r.settings.volume == 75 && !r.settings.muted &&
+              r.settings.pitch_enabled && r.settings.pitch_percent == 6 &&
+              !r.settings.fullscreen_on_start,
+          "missing file falls back to defaults");
+}
+
+void test_roundtrip() {
+    const std::string path = tmp_path("roundtrip.json");
+    Settings s;
+    s.volume = 33;
+    s.muted = true;
+    s.pitch_enabled = false;
+    s.pitch_percent = 12;
+    s.fullscreen_on_start = true;
+    check(save_settings(path, s), "save_settings writes custom values");
+    const SettingsLoadResult r = load_settings(path);
+    check(r.loaded && !r.corrupt, "saved settings load cleanly");
+    const Settings& got = r.settings;
+    check(got.volume == 33 && got.muted && !got.pitch_enabled &&
+              got.pitch_percent == 12 && got.fullscreen_on_start,
+          "roundtrip preserves every field");
+    remove_file(path);
+}
+
+void test_partial_and_invalid_fields() {
+    const std::string path = tmp_path("partial.json");
+    check(write_text_file(path, "{\"volume\": 300, \"muted\": true, "
+                                "\"pitch_percent\": -5, \"pitch_enabled\": \"yes\"}"),
+          "write partial settings fixture");
+    const SettingsLoadResult r = load_settings(path);
+    check(r.loaded && !r.corrupt, "partial settings file is valid");
+    check(r.settings.volume == 100, "out-of-range volume clamps on load");
+    check(r.settings.muted, "valid field is loaded");
+    check(r.settings.pitch_percent == 0, "out-of-range pitch clamps on load");
+    check(r.settings.pitch_enabled, "wrong-type field keeps default");
+    check(!r.settings.fullscreen_on_start, "missing field keeps default");
+    remove_file(path);
+}
+
+void test_corrupt() {
+    const std::string path = tmp_path("corrupt.json");
+    check(write_text_file(path, "{not json"), "write corrupt settings fixture");
+    SettingsLoadResult r = load_settings(path);
+    check(!r.loaded && r.corrupt, "corrupt JSON is reported");
+    check(r.settings.volume == 75 && !r.settings.muted, "corrupt file uses defaults");
+
+    check(write_text_file(path, "[1, 2, 3]"), "write non-object settings fixture");
+    r = load_settings(path);
+    check(!r.loaded && r.corrupt, "non-object JSON is reported as corrupt");
+    check(r.settings.volume == 75 && !r.settings.muted,
+          "non-object file uses defaults");
+    remove_file(path);
+}
+
+void test_save_failure() {
+    const std::string path = "/nonexistent_dir_ksnake/settings.json";
+    check(!save_settings(path, default_settings()), "save to missing directory fails");
+}
+
+}  // namespace
+
+int main() {
+    test_defaults();
+    test_sanitize();
+    test_missing();
+    test_roundtrip();
+    test_partial_and_invalid_fields();
+    test_corrupt();
+    test_save_failure();
+
+    std::printf("\nunit_settings: pass=%d fail=%d\n", g_pass, g_fail);
+    return g_fail == 0 ? 0 : 1;
+}

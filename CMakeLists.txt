@@ -41,6 +41,7 @@ add_executable(snake
     src/audio.cpp
     src/game.cpp
     src/screens.cpp
+    src/settings.cpp
     src/storage.cpp
     src/ui.cpp
     src/update.cpp

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 
+#include "settings.h"
 #include "util.h"
 
 namespace ks {
@@ -578,6 +579,151 @@ void draw_updates(Ui& ui, ScreenState& st, const UpdateChecker& updates,
     render_hints(ui, st, ui.small(), cx, y + hint_h / 2, back_hints, 1);
 }
 
+void draw_settings(Ui& ui, ScreenState& st, const Settings& s) {
+    ui.draw_dim(150);
+    const int cx = ui.lay_w() / 2;
+    const int cy = ui.lay_h() / 2;
+    const int win_w = ui.lay_w();
+    const int win_h = ui.lay_h();
+
+    int title_w = 0, title_h = 0;
+    text_size(ui.gameover(), "Settings", title_w, title_h);
+    int hint_w = 0, hint_h = 0;
+    const char* hint_text = "Esc or Back to return";
+    text_size(ui.small(), hint_text, hint_w, hint_h);
+    int line_w = 0, line_h = 0;
+    text_size(ui.small(), "Ag", line_w, line_h);
+
+    const int pad = ui.px(24);
+    int title_gap = ui.px(16);
+    int row_h = ui.px(46);
+    int row_gap = ui.px(8);
+    int back_gap = ui.px(18);
+    int back_h = ui.px(46);
+    int hint_gap = ui.px(12);
+
+    auto content_height = [&]() {
+        return title_h + title_gap + 5 * row_h + 4 * row_gap + back_gap + back_h +
+               hint_gap + hint_h;
+    };
+    const int avail_content = win_h - ui.px(16) - 2 * pad;
+    if (avail_content > 0 && content_height() > avail_content) {
+        const double k = static_cast<double>(avail_content) / content_height();
+        title_gap = std::max(1, static_cast<int>(title_gap * k));
+        row_h = std::max(ui.px(26), static_cast<int>(row_h * k));
+        row_gap = std::max(1, static_cast<int>(row_gap * k));
+        back_gap = std::max(1, static_cast<int>(back_gap * k));
+        back_h = std::max(ui.px(28), static_cast<int>(back_h * k));
+        hint_gap = std::max(1, static_cast<int>(hint_gap * k));
+    }
+    const int content_h = content_height();
+    const int pw = std::max(1, std::min(ui.px(560), win_w - ui.px(16)));
+    const int ph = std::max(1, std::min(content_h + 2 * pad, win_h - ui.px(16)));
+    const int panel_x = cx - pw / 2;
+    const int panel_top = cy - ph / 2;
+    ui.fill_rect(panel_x, panel_top, pw, ph, 26, 26, 26);
+    ui.stroke_rect(panel_x, panel_top, pw, ph, 70, 70, 70);
+
+    int y = panel_top + pad;
+    ui.render_text(ui.gameover(), "Settings", cx, y + title_h / 2, 255, 255, 255);
+    y += title_h + title_gap;
+
+    const int row_x = panel_x + pad;
+    const int row_w = pw - 2 * pad;
+    const int line_cy_off = std::max(line_h / 2, ui.px(11));
+    const int track_h = ui.px(12);
+    const int bar_h = std::max(1, ui.px(4));
+    const int knob_w = std::max(2, ui.px(6));
+    const int toggle_w = std::max(1, ui.px(68));
+    const int toggle_h = std::max(1, ui.px(28));
+    const char* labels[5] = {"Volume", "Mute", "Pitch variation", "Pitch range",
+                             "Fullscreen on start"};
+
+    for (int i = 0; i < 5; ++i) {
+        const SDL_Rect row{row_x, y, row_w, row_h};
+        st.settings_rects[i] = row;
+        const bool hover = st.settings_hover == i;
+        if (hover) ui.fill_rect(row.x, row.y, row.w, row.h, 34, 34, 34);
+        if (settings_is_slider(i)) {
+            const int line_cy = row.y + line_cy_off;
+            const bool dimmed = (i == SETTING_PITCH_RANGE) && !s.pitch_enabled;
+            const uint8_t lr = dimmed ? 120 : (hover ? 255 : 225);
+            const uint8_t lg = dimmed ? 120 : (hover ? 255 : 225);
+            const uint8_t lb = dimmed ? 120 : (hover ? 255 : 225);
+            int lw = 0, lh = 0;
+            text_size(ui.small(), labels[i], lw, lh);
+            ui.render_text(ui.small(), labels[i], row.x + lw / 2, line_cy, lr, lg, lb);
+            const int value = (i == SETTING_VOLUME) ? s.volume : s.pitch_percent;
+            const std::string val_str = std::to_string(value) + "%";
+            int vw = 0, vh = 0;
+            text_size(ui.small(), val_str.c_str(), vw, vh);
+            const uint8_t vr = dimmed ? 120 : 255;
+            ui.render_text(ui.small(), val_str.c_str(), row.x + row.w - vw / 2, line_cy, vr,
+                           vr, vr);
+
+            SDL_Rect track{row.x + ui.px(4), row.y + row.h - ui.px(14),
+                           row.w - 2 * ui.px(4), track_h};
+            if (track.w < 1) track.w = 1;
+            if (track.h < 1) track.h = 1;
+            st.settings_tracks[i] = track;
+            const int bar_y = track.y + (track.h - bar_h) / 2;
+            const int maxv = settings_slider_max(i);
+            const int fill_w = static_cast<int>(std::lround(
+                static_cast<double>(track.w) * value / std::max(1, maxv)));
+            ui.fill_rect(track.x, bar_y, track.w, bar_h, 58, 58, 58);
+            if (fill_w > 0) {
+                ui.fill_rect(track.x, bar_y, std::min(fill_w, track.w), bar_h,
+                             dimmed ? 70 : 46, dimmed ? 90 : 204, dimmed ? 78 : 113);
+            }
+            int knob_x = track.x + fill_w - knob_w / 2;
+            if (knob_x < track.x) knob_x = track.x;
+            if (knob_x + knob_w > track.x + track.w) knob_x = track.x + track.w - knob_w;
+            if (knob_x < track.x) knob_x = track.x;
+            ui.fill_rect(knob_x, bar_y - ui.px(2), knob_w, bar_h + 2 * ui.px(2), 255, 255,
+                         255);
+        } else {
+            bool on = false;
+            if (i == SETTING_MUTE) on = s.muted;
+            else if (i == SETTING_PITCH_ENABLED) on = s.pitch_enabled;
+            else on = s.fullscreen_on_start;
+            const int cy_row = row.y + row.h / 2;
+            const uint8_t lr = hover ? 255 : 225;
+            int lw = 0, lh = 0;
+            text_size(ui.small(), labels[i], lw, lh);
+            ui.render_text(ui.small(), labels[i], row.x + lw / 2, cy_row, lr, lr, lr);
+
+            const int sw = std::min(toggle_w, std::max(1, row.w / 3));
+            const int sh = std::min(toggle_h, std::max(1, row.h - ui.px(6)));
+            const int sx = row.x + row.w - sw;
+            const int sy = cy_row - sh / 2;
+            st.settings_tracks[i] = {sx, sy, sw, sh};
+            ui.fill_rect(sx, sy, sw, sh, on ? 46 : 52, on ? 204 : 52, on ? 113 : 52);
+            if (hover) {
+                ui.stroke_rect(sx, sy, sw, sh, on ? 150 : 120, on ? 255 : 120,
+                               on ? 175 : 120);
+            }
+            const char* txt = on ? "On" : "Off";
+            const uint8_t tc = on ? 20 : 190;
+            ui.render_text(ui.small(), txt, sx + sw / 2, sy + sh / 2, tc, tc, tc);
+        }
+        y += row_h + row_gap;
+    }
+    y += back_gap - row_gap;
+
+    const int bw = std::max(1, std::min(ui.px(220), row_w));
+    const SDL_Rect back{cx - bw / 2, y, bw, back_h};
+    st.settings_rects[SETTING_BACK] = back;
+    st.settings_tracks[SETTING_BACK] = back;
+    const bool bhover = st.settings_hover == SETTING_BACK;
+    ui.fill_rect(back.x, back.y, back.w, back.h, bhover ? 56 : 20, bhover ? 110 : 40,
+                 bhover ? 62 : 24);
+    if (bhover) ui.stroke_rect(back.x, back.y, back.w, back.h, 150, 255, 175);
+    ui.render_text(ui.button(), "Back", cx, back.y + back.h / 2, bhover ? 150 : 46,
+                   bhover ? 255 : 204, bhover ? 175 : 113);
+    y += back_h + hint_gap;
+    ui.render_text(ui.small(), hint_text, cx, y + hint_h / 2, 155, 155, 155);
+}
+
 void draw_menu(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const int win_w = ui.lay_w();
     const int win_h = ui.lay_h();
@@ -739,6 +885,36 @@ int overlay_at(const ScreenState& st, const SDL_Point* pt, Screen screen, bool p
     return -1;
 }
 
+int settings_at(const ScreenState& st, const SDL_Point* pt) {
+    if (st.screen != Screen::Settings || !pt) return -1;
+    for (int i = 0; i < SETTING_COUNT; ++i) {
+        if (SDL_PointInRect(pt, &st.settings_rects[i])) return i;
+    }
+    return -1;
+}
+
+bool settings_is_slider(int item) {
+    return item == SETTING_VOLUME || item == SETTING_PITCH_RANGE;
+}
+
+int settings_slider_max(int item) {
+    if (item == SETTING_VOLUME) return SETTINGS_VOLUME_MAX;
+    if (item == SETTING_PITCH_RANGE) return SETTINGS_PITCH_MAX;
+    return 0;
+}
+
+int settings_slider_value_at(const ScreenState& st, int item, int x) {
+    const int maxv = settings_slider_max(item);
+    if (maxv <= 0 || item < 0 || item >= SETTING_COUNT) return -1;
+    const SDL_Rect& r = st.settings_tracks[item];
+    if (r.w <= 1) return -1;
+    int rel = x - r.x;
+    if (rel < 0) rel = 0;
+    if (rel > r.w - 1) rel = r.w - 1;
+    return static_cast<int>(
+        std::lround(static_cast<double>(rel) * maxv / static_cast<double>(r.w - 1)));
+}
+
 void credit_link_rects(const Ui& ui, int win_w, int win_h, SDL_Rect rects[CREDIT_LINK_COUNT]) {
     int cx = win_w / 2;
     int cy = win_h / 2;
@@ -778,6 +954,9 @@ void render_screen(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             break;
         case Screen::Update:
             draw_updates(ui, st, *f.updates, *f.app_version);
+            break;
+        case Screen::Settings:
+            if (f.settings) draw_settings(ui, st, *f.settings);
             break;
         case Screen::Menu:
             draw_menu(ui, st, f);

@@ -18,9 +18,6 @@ static_assert(sizeof(SOUND_FILES) / sizeof(SOUND_FILES[0]) ==
                   static_cast<size_t>(SoundId::Count),
               "SOUND_FILES must match SoundId");
 
-// Разброс высоты тона при каждом запуске: ±6% (примерно полутон).
-constexpr float kPitchVariation = 0.06f;
-
 std::string find_asset(const char* rel) {
     if (FILE* f = std::fopen(rel, "rb")) {
         std::fclose(f);
@@ -72,6 +69,7 @@ bool Audio::init(LogFn log) {
     }
 
     loaded_count_ = 0;
+    master_gain_ = muted_ ? 0.0f : static_cast<float>(volume_percent_) / 100.0f;
     rng_state_ = static_cast<uint32_t>(SDL_GetPerformanceCounter()) | 1u;
     for (Voice& v : voices_) v = Voice{};
     for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
@@ -136,6 +134,36 @@ uint32_t Audio::next_random() {
     x ^= x << 5;
     rng_state_ = x;
     return x;
+}
+
+void Audio::update_master_gain() {
+    const float gain = muted_ ? 0.0f : static_cast<float>(volume_percent_) / 100.0f;
+    if (device_ != 0) SDL_LockAudioDevice(device_);
+    master_gain_ = gain;
+    if (device_ != 0) SDL_UnlockAudioDevice(device_);
+}
+
+void Audio::set_volume(int percent) {
+    volume_percent_ = std::max(0, std::min(100, percent));
+    update_master_gain();
+}
+
+void Audio::set_muted(bool muted) {
+    muted_ = muted;
+    update_master_gain();
+}
+
+void Audio::set_pitch_enabled(bool enabled) {
+    if (device_ != 0) SDL_LockAudioDevice(device_);
+    pitch_enabled_ = enabled;
+    if (device_ != 0) SDL_UnlockAudioDevice(device_);
+}
+
+void Audio::set_pitch_percent(int percent) {
+    const int clamped = std::max(0, std::min(15, percent));
+    if (device_ != 0) SDL_LockAudioDevice(device_);
+    pitch_percent_ = clamped;
+    if (device_ != 0) SDL_UnlockAudioDevice(device_);
 }
 
 bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error) {
@@ -231,11 +259,13 @@ void Audio::play(SoundId id) {
     }
     const float unit = static_cast<float>(next_random() & 0xFFFFFFu) /
                        static_cast<float>(0x1000000u);
+    const float variation =
+        pitch_enabled_ ? static_cast<float>(pitch_percent_) / 100.0f : 0.0f;
     voice.active = true;
     voice.sound = &sounds_[index];
     voice.frame = 0.0;
     voice.gain = gain;
-    voice.pitch = 1.0f + (unit * 2.0f - 1.0f) * kPitchVariation;
+    voice.pitch = 1.0f + (unit * 2.0f - 1.0f) * variation;
     SDL_UnlockAudioDevice(device_);
 }
 
@@ -270,7 +300,7 @@ void Audio::mix(Uint8* stream, int len) {
                                      : 0.0f;
                 const float sample = s0 + (s1 - s0) * frac;
                 const int32_t add = static_cast<int32_t>(
-                    std::lround(sample * voice.gain));
+                    std::lround(sample * voice.gain * master_gain_));
                 const int32_t mixed = static_cast<int32_t>(out[f * channels + c]) + add;
                 const int32_t clamped =
                     mixed < -32768 ? -32768 : (mixed > 32767 ? 32767 : mixed);

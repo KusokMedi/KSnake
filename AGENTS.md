@@ -70,7 +70,8 @@ The following is a historical module map; verify it against the current reposito
 | `src/config.h` | Board/window constants, FPS, resource/path configuration |
 | `src/game.h/.cpp` | Game rules, board state, turn queue, movement, collisions; independent of SDL where possible |
 | `src/ui.h/.cpp` | Fonts, UI scaling, layout, drawing, text cache |
-| `src/screens.h/.cpp` | Menu, gameplay, pause, Game Over, Credits, Updates screens, hit testing |
+| `src/screens.h/.cpp` | Menu, gameplay, pause, Game Over, Credits, Settings, Updates screens, hit testing |
+| `src/settings.h/.cpp` | User settings load/save and validation (`settings.json`) |
 | `src/update.h/.cpp` | Update checks, cache, background thread, GitHub API interaction, update indication |
 | `src/storage.h/.cpp` | User data directory and score persistence (`scores.json`) |
 | `src/version.h/.cpp` | Version reading |
@@ -174,7 +175,7 @@ For changes to UI, screens, text, colors, layout, rendering, hit areas, or scali
 
 Historical harness details to verify before use:
 - `tests/make_test_source.py` copies `src/*.cpp` and `src/*.h` into `tests/build/`, injects test hooks, and may build `tests/build/snake_test`.
-- `KS_SCREEN` selects screens historically including `menu`, `game`, `pause`, `gameover`, `credits`, `update`, `update_ok`, `update_ahead`, `update_check`, and `update_fail`.
+- `KS_SCREEN` selects screens historically including `menu`, `game`, `pause`, `gameover`, `won`, `credits`, `settings`, `update`, `update_ok`, `update_ahead`, `update_check`, and `update_fail`.
 - `KS_VER` overrides the version in test builds.
 - `KS_W` and `KS_H` set compile-time dimensions used by the generation step.
 - `KS_SHOT` and `KS_SHOTS` configure BMP screenshot output and frame numbers.
@@ -241,7 +242,7 @@ Changes to the update state machine, timing, cache rules, wording, colors, netwo
 - Keep `README.md` and `README_RU.md` synchronized in meaning.
 - `VERSION` is user-owned. Never edit, temporarily replace, or silently restore it unless explicitly requested.
 - Preserve the current user-data directory and file formats unless asked to migrate them. Historically the path comes from `SDL_GetPrefPath("KSnake", "KSnake")`; Linux historically used `~/.local/share/KSnake/KSnake/`.
-- Historical data files include `scores.json`, `update_check.txt`, and `update.json`; verify their current use in source.
+- Historical data files include `scores.json`, `settings.json`, `update_check.txt`, and `update.json`; verify their current use in source.
 - Never delete or reset real user data to make a test pass. Use temporary directories or test doubles.
 - Preserve log strings when tests or user workflows may depend on them; update relevant tests/docs if a change is authorized and necessary.
 

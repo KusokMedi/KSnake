@@ -39,6 +39,16 @@ public:
     int loaded_count() const { return loaded_count_; }
     uint32_t duration_ms(SoundId id) const;
 
+    // Громкость 0..100%, mute и случайная вариация Pitch 0..15%.
+    void set_volume(int percent);
+    void set_muted(bool muted);
+    void set_pitch_enabled(bool enabled);
+    void set_pitch_percent(int percent);
+    int volume_percent() const { return volume_percent_; }
+    bool muted() const { return muted_; }
+    bool pitch_enabled() const { return pitch_enabled_; }
+    int pitch_percent() const { return pitch_percent_; }
+
     void play(SoundId id);
 
 private:
@@ -57,7 +67,7 @@ private:
         // Каждый следующий наложившийся звук того же типа запускается тише
         // (множитель 0.5), чтобы быстрые наведения не перегружали микшер.
         float gain = 1.0f;
-        // Случайный pitch в пределах ±6% (~полутон) делает повторы живее.
+        // Случайный pitch в пределах настроенного разброса (по умолчанию ±6%).
         float pitch = 1.0f;
     };
 
@@ -65,12 +75,18 @@ private:
     void mix(Uint8* stream, int len);
     bool load_sound(Sound& sound, const std::string& file, std::string& error);
     uint32_t next_random();
+    void update_master_gain();
 
     SDL_AudioDeviceID device_ = 0;
     SDL_AudioSpec have_{};
     Sound sounds_[static_cast<int>(SoundId::Count)];
     Voice voices_[kMaxVoices];
     uint32_t rng_state_ = 0x9E3779B9u;
+    int volume_percent_ = 100;
+    bool muted_ = false;
+    bool pitch_enabled_ = true;
+    int pitch_percent_ = 6;
+    float master_gain_ = 1.0f;
     int loaded_count_ = 0;
     bool audio_subsystem_ = false;
     LogFn log_;

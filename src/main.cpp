@@ -25,6 +25,7 @@
 #include "config.h"
 #include "game.h"
 #include "screens.h"
+#include "settings.h"
 #include "storage.h"
 #include "ui.h"
 #include "update.h"
@@ -157,6 +158,23 @@ int run(int argc, char* argv[]) {
         return -1;
     }
 
+    const std::string pref_dir = user_pref_dir();
+    const std::string scores_path = pref_dir + "scores.json";
+    const std::string settings_path = pref_dir + "settings.json";
+    const SettingsLoadResult settings_load = load_settings(settings_path);
+    Settings settings = settings_load.settings;
+    if (settings_load.corrupt) {
+        log_event("SETTINGS corrupt, using defaults path=%s", settings_path.c_str());
+    } else if (!settings_load.loaded) {
+        log_event("SETTINGS missing or unreadable, using defaults path=%s",
+                  settings_path.c_str());
+    } else {
+        log_event("SETTINGS loaded path=%s volume=%d muted=%d pitch=%d/%d fullscreen=%d",
+                  settings_path.c_str(), settings.volume, settings.muted ? 1 : 0,
+                  settings.pitch_enabled ? 1 : 0, settings.pitch_percent,
+                  settings.fullscreen_on_start ? 1 : 0);
+    }
+
     SDL_Window* window =
         SDL_CreateWindow("KSnake", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WIN_W, WIN_H,
                          SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
@@ -255,13 +273,15 @@ int run(int argc, char* argv[]) {
     // Звук необязателен: при отсутствии аудиоустройства или файлов эффектов
     // игра продолжает работать без звука.
     Audio audio;
+    audio.set_volume(settings.volume);
+    audio.set_muted(settings.muted);
+    audio.set_pitch_enabled(settings.pitch_enabled);
+    audio.set_pitch_percent(settings.pitch_percent);
     audio.init(log_line);
 
     Game game(seed);
     ScreenState screen_state;
 
-    const std::string pref_dir = user_pref_dir();
-    const std::string scores_path = pref_dir + "scores.json";
     ScoreLoadResult initial_score = load_best_score_ex(scores_path);
     int best_score = initial_score.status == ScoreLoadStatus::Ok ? initial_score.score : 0;
     // Максимум, который ещё не подтверждён на диске. Хранится отдельно от
@@ -316,8 +336,6 @@ int run(int argc, char* argv[]) {
         }
     };
 
-    apply_window_layout();
-
     auto toggle_fullscreen = [&]() {
         if (SDL_SetWindowFullscreen(window, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) == 0) {
             fullscreen = !fullscreen;
@@ -326,6 +344,18 @@ int run(int argc, char* argv[]) {
             target_hz = display_refresh_hz();
         }
     };
+
+    if (settings.fullscreen_on_start) {
+        if (SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0) {
+            fullscreen = true;
+            target_hz = display_refresh_hz();
+            log_event("FULLSCREEN startup");
+        } else {
+            log_event("FULLSCREEN startup failed: %s", SDL_GetError());
+        }
+    }
+
+    apply_window_layout();
 
     auto key_blocked = [&](SDL_Scancode sc) {
         return (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F12) ||
@@ -390,6 +420,55 @@ int run(int argc, char* argv[]) {
         flush_pending_score();
     };
 
+    uint64_t last_settings_save_fail_ms = 0;
+    auto apply_settings_to_audio = [&]() {
+        audio.set_volume(settings.volume);
+        audio.set_muted(settings.muted);
+        audio.set_pitch_enabled(settings.pitch_enabled);
+        audio.set_pitch_percent(settings.pitch_percent);
+    };
+    auto persist_settings = [&]() {
+        if (save_settings(settings_path, settings)) return;
+        const uint64_t ticks = SDL_GetTicks64();
+        if (last_settings_save_fail_ms == 0 ||
+            ticks - last_settings_save_fail_ms >= 10000) {
+            log_event("SETTINGS save failed path=%s", settings_path.c_str());
+            last_settings_save_fail_ms = ticks;
+        }
+    };
+    auto settings_changed = [&](bool preview) {
+        apply_settings_to_audio();
+        persist_settings();
+        if (preview) audio.play(SoundId::Click);
+    };
+    auto set_setting_from_x = [&](int item, int x) -> bool {
+        const int val = settings_slider_value_at(screen_state, item, x);
+        if (val < 0) return false;
+        if (item == SETTING_VOLUME) {
+            if (settings.volume == val) return false;
+            settings.volume = val;
+        } else if (item == SETTING_PITCH_RANGE) {
+            if (settings.pitch_percent == val) return false;
+            settings.pitch_percent = val;
+        } else {
+            return false;
+        }
+        settings_changed(true);
+        return true;
+    };
+    auto toggle_setting = [&](int item) {
+        if (item == SETTING_MUTE) {
+            settings.muted = !settings.muted;
+        } else if (item == SETTING_PITCH_ENABLED) {
+            settings.pitch_enabled = !settings.pitch_enabled;
+        } else if (item == SETTING_FULLSCREEN) {
+            settings.fullscreen_on_start = !settings.fullscreen_on_start;
+        } else {
+            return;
+        }
+        settings_changed(true);
+    };
+
     auto finish_game = [&](bool won) {
         paused = false;
         game_over_active = !won;
@@ -440,6 +519,8 @@ int run(int argc, char* argv[]) {
         screen_state.overlay_button_count = 0;
         screen_state.credit_hover = -1;
         screen_state.update_link_hover = -1;
+        screen_state.settings_hover = -1;
+        screen_state.settings_drag = -1;
     };
 
     auto screen_to_menu = [&]() {
@@ -447,6 +528,8 @@ int run(int argc, char* argv[]) {
         screen_state.overlay_hover = -1;
         screen_state.credit_hover = -1;
         screen_state.update_link_hover = -1;
+        screen_state.settings_hover = -1;
+        screen_state.settings_drag = -1;
         screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
     };
@@ -501,6 +584,10 @@ int run(int argc, char* argv[]) {
             igt_ms = 0;
             move_acc = 0;
             screen_state.screen = Screen::Game;
+        } else if (index == MENU_SETTINGS) {
+            screen_state.screen = Screen::Settings;
+            screen_state.settings_hover = -1;
+            screen_state.settings_drag = -1;
         } else if (index == MENU_CREDITS) {
             screen_state.screen = Screen::Credits;
         } else if (index == MENU_UPDATES) {
@@ -542,6 +629,7 @@ int run(int argc, char* argv[]) {
 
         frame.game = &game;
         frame.updates = &updates;
+        frame.settings = &settings;
         frame.app_version = &app_version;
         frame.score = game.score();
         frame.igt_ms = static_cast<Uint32>(igt_ms);
@@ -619,6 +707,7 @@ int run(int argc, char* argv[]) {
 #endif
                 } else if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
                            event.window.event == SDL_WINDOWEVENT_MINIMIZED) {
+                    screen_state.settings_drag = -1;
                     if (screen_state.screen == Screen::Game && !game_over_active &&
                         !game_won_active) {
                         paused = true;
@@ -639,7 +728,21 @@ int run(int argc, char* argv[]) {
                     audio.play(SoundId::Hover);
                 }
                 screen_state.overlay_hover = new_overlay;
-                if (screen_state.screen == Screen::Menu) {
+                if (screen_state.screen == Screen::Settings) {
+                    if (screen_state.settings_drag >= 0) {
+                        if (event.motion.state & SDL_BUTTON_LMASK) {
+                            set_setting_from_x(screen_state.settings_drag, event.motion.x);
+                        } else {
+                            screen_state.settings_drag = -1;
+                        }
+                    }
+                    const int new_setting_hover = settings_at(screen_state, &pt);
+                    if (new_setting_hover >= 0 &&
+                        new_setting_hover != screen_state.settings_hover) {
+                        audio.play(SoundId::Hover);
+                    }
+                    screen_state.settings_hover = new_setting_hover;
+                } else if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
                     int new_menu_hover = -1;
                     for (int i = 0; i < MENU_COUNT; ++i) {
@@ -734,9 +837,56 @@ int run(int argc, char* argv[]) {
                         }
                         screen_to_menu();
                     }
+                } else if (screen_state.screen == Screen::Settings) {
+                    const int item = settings_at(screen_state, &pt);
+                    if (item == SETTING_BACK) {
+                        audio.play(SoundId::Click);
+                        screen_to_menu();
+                    } else if (item >= 0 && item < SETTING_BACK) {
+                        if (settings_is_slider(item)) {
+                            if (SDL_PointInRect(&pt, &screen_state.settings_tracks[item])) {
+                                screen_state.settings_drag = item;
+                                if (!set_setting_from_x(item, pt.x)) {
+                                    audio.play(SoundId::Click);
+                                }
+                            }
+                        } else {
+                            toggle_setting(item);
+                        }
+                    }
                 } else {
                     int idx = hint_at(screen_state, &pt, screen_state.screen);
                     if (idx >= 0) run_hint(screen_state.hint_actions[idx]);
+                }
+            } else if (event.type == SDL_MOUSEBUTTONUP) {
+                if (event.button.button == SDL_BUTTON_LEFT) {
+                    screen_state.settings_drag = -1;
+                }
+            } else if (event.type == SDL_MOUSEWHEEL) {
+                if (screen_state.screen == Screen::Settings && event.wheel.y != 0) {
+                    int mx = 0, my = 0;
+                    SDL_GetMouseState(&mx, &my);
+                    SDL_Point pt{mx, my};
+                    const int item = settings_at(screen_state, &pt);
+                    const int dir = event.wheel.y > 0 ? 1 : -1;
+                    if (item == SETTING_VOLUME) {
+                        const int next = std::clamp(settings.volume + dir, SETTINGS_VOLUME_MIN,
+                                                    SETTINGS_VOLUME_MAX);
+                        if (next != settings.volume) {
+                            settings.volume = next;
+                            settings_changed(true);
+                        }
+                    } else if (item == SETTING_PITCH_RANGE) {
+                        const int next = std::clamp(settings.pitch_percent + dir,
+                                                    SETTINGS_PITCH_MIN, SETTINGS_PITCH_MAX);
+                        if (next != settings.pitch_percent) {
+                            settings.pitch_percent = next;
+                            settings_changed(true);
+                        }
+                    } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
+                               item == SETTING_FULLSCREEN) {
+                        toggle_setting(item);
+                    }
                 }
             } else if (event.type == SDL_KEYDOWN) {
                 if (event.key.repeat) continue;
@@ -794,6 +944,10 @@ int run(int argc, char* argv[]) {
                 } else if (screen_state.screen == Screen::Update) {
                     if (!key_blocked(sc)) {
                         screen_state.update_link_hover = -1;
+                        screen_to_menu();
+                    }
+                } else if (screen_state.screen == Screen::Settings) {
+                    if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_to_menu();
                     }
                 } else {
