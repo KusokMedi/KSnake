@@ -841,28 +841,32 @@ int run(int argc, char* argv[]) {
                 }
                 screen_state.overlay_hover = new_overlay;
                 if (screen_state.screen == Screen::Settings) {
-                    if (screen_state.settings_drag >= 0) {
-                        if (event.motion.state & SDL_BUTTON_LMASK) {
-                            set_setting_from_x(screen_state.settings_drag, event.motion.x);
-                        } else {
-                            screen_state.settings_drag = -1;
+                    if (screen_state.settings_data_popup) {
+                        screen_state.settings_hover = -1;
+                    } else {
+                        if (screen_state.settings_drag >= 0) {
+                            if (event.motion.state & SDL_BUTTON_LMASK) {
+                                set_setting_from_x(screen_state.settings_drag, event.motion.x);
+                            } else {
+                                screen_state.settings_drag = -1;
+                            }
                         }
+                        const int new_setting_hover = settings_at(screen_state, &pt);
+                        const bool tab_selected =
+                            new_setting_hover >= 100 &&
+                            (new_setting_hover - 100) == screen_state.settings_tab;
+                        const bool dimmed_hover =
+                            (new_setting_hover >= 0 && new_setting_hover < SETTING_COUNT &&
+                             settings_item_dimmed(settings, new_setting_hover)) ||
+                            (new_setting_hover >= 200 &&
+                             settings_item_dimmed(settings, new_setting_hover - 200));
+                        if (new_setting_hover >= 0 &&
+                            new_setting_hover != screen_state.settings_hover &&
+                            !tab_selected && !dimmed_hover) {
+                            audio.play(SoundId::Hover);
+                        }
+                        screen_state.settings_hover = new_setting_hover;
                     }
-                    const int new_setting_hover = settings_at(screen_state, &pt);
-                    const bool tab_selected =
-                        new_setting_hover >= 100 &&
-                        (new_setting_hover - 100) == screen_state.settings_tab;
-                    const bool dimmed_hover =
-                        (new_setting_hover >= 0 && new_setting_hover < SETTING_COUNT &&
-                         settings_item_dimmed(settings, new_setting_hover)) ||
-                        (new_setting_hover >= 200 &&
-                         settings_item_dimmed(settings, new_setting_hover - 200));
-                    if (new_setting_hover >= 0 &&
-                        new_setting_hover != screen_state.settings_hover &&
-                        !tab_selected && !dimmed_hover) {
-                        audio.play(SoundId::Hover);
-                    }
-                    screen_state.settings_hover = new_setting_hover;
                 } else if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
                     int new_menu_hover = -1;
@@ -992,6 +996,7 @@ int run(int argc, char* argv[]) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 0;
                         screen_state.settings_data_popup = true;
+                        screen_state.settings_data_scroll = 0;
                         audio.play(SoundId::Click);
                     } else if (item == SETTING_DATA_DELETE_SCORES) {
                         stop_fps_input(true);
@@ -1103,7 +1108,10 @@ int run(int argc, char* argv[]) {
                     }
                 }
             } else if (event.type == SDL_MOUSEWHEEL) {
-                if (screen_state.screen == Screen::Settings && event.wheel.y != 0) {
+                if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup && event.wheel.y != 0) {
+                    const int dir = event.wheel.y > 0 ? -1 : 1;
+                    screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll + dir * 3);
+                } else if (screen_state.screen == Screen::Settings && event.wheel.y != 0) {
                     int mx = 0, my = 0;
                     SDL_GetMouseState(&mx, &my);
                     SDL_Point pt{mx, my};
@@ -1141,7 +1149,21 @@ int run(int argc, char* argv[]) {
                                       sc == SDL_SCANCODE_CAPSLOCK ||
                                       sc == SDL_SCANCODE_NUMLOCKCLEAR ||
                                       sc == SDL_SCANCODE_SCROLLLOCK);
-                    if (!mod) {
+                    if (mod) {
+                        continue;
+                    } else if (sc == SDL_SCANCODE_UP) {
+                        screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 1);
+                        continue;
+                    } else if (sc == SDL_SCANCODE_DOWN) {
+                        screen_state.settings_data_scroll += 1;
+                        continue;
+                    } else if (sc == SDL_SCANCODE_PAGEUP) {
+                        screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 10);
+                        continue;
+                    } else if (sc == SDL_SCANCODE_PAGEDOWN) {
+                        screen_state.settings_data_scroll += 10;
+                        continue;
+                    } else {
                         screen_state.settings_data_popup = false;
                         audio.play(SoundId::Click);
                     }

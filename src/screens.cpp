@@ -9,6 +9,8 @@
 #include "settings.h"
 #include "util.h"
 
+#include <nlohmann/json.hpp>
+
 namespace ks {
 namespace {
 
@@ -584,7 +586,7 @@ void draw_updates(Ui& ui, ScreenState& st, const UpdateChecker& updates,
 void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const Settings& s = f.settings ? *f.settings : default_settings();
     if (st.settings_data_popup) {
-        ui.draw_dim(150);
+        ui.draw_dim(160);
         const int cx = ui.lay_w() / 2;
         const int cy = ui.lay_h() / 2;
         const int win_w = ui.lay_w();
@@ -596,22 +598,14 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (maxc <= 3) return str.substr(str.size() - maxc);
             return "..." + str.substr(str.size() - (maxc - 3));
         };
-        auto flat = [&](std::string s) -> std::string {
-            for (char& c : s) {
-                if (c == '\n' || c == '\r' || c == '\t') c = ' ';
-            }
-            return s;
-        };
-        auto read_file = [&](const std::string& path) -> std::string {
-            std::string out;
-            if (!read_text_file(path, out)) return "<missing/unreadable>";
-            if (out.size() > 220) out = out.substr(0, 220) + "...";
-            return flat(out);
-        };
 
-        std::vector<std::string> lines;
-        lines.push_back("Stored data (debug)");
-        lines.push_back("Pref dir: " + pref);
+        std::vector<std::string> code;
+        code.push_back("{");
+        code.push_back("  \"pref_dir\": \"" + pref + "\",");
+        code.push_back("  \"scores_path\": \"" + (f.scores_path ? *f.scores_path : "") + "\",");
+        code.push_back("  \"settings_path\": \"" + (f.settings_path ? *f.settings_path : "") + "\",");
+        code.push_back("  \"best_score_memory\": " + std::to_string(f.best_score) + ",");
+        code.push_back("  \"files\": [");
 
         std::vector<std::string> files;
         std::error_code ec;
@@ -623,56 +617,98 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             }
         }
         std::sort(files.begin(), files.end());
-        lines.push_back("Files in pref dir: " + std::to_string(files.size()));
         if (files.empty()) {
-            lines.push_back("(none)");
-        } else {
-            for (const std::string& name : files) {
-                const std::string path = pref + name;
-                std::error_code ec2;
-                const auto sz = std::filesystem::file_size(path, ec2);
-                const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
-                lines.push_back("- " + name + " (" + std::to_string(b) + " B)");
-                lines.push_back("  " + ellipsize(read_file(path), 92));
-            }
+            code.push_back("    { \"name\": null, \"status\": \"no files\" }");
         }
-
-        // Ожидаемые пути/данные игры.
-        lines.push_back("scores_path: " + ellipsize(f.scores_path ? *f.scores_path : std::string(), 72));
-        lines.push_back("settings_path: " + ellipsize(f.settings_path ? *f.settings_path : std::string(), 72));
-        lines.push_back("Best score (memory): " + std::to_string(f.best_score));
+        for (size_t i = 0; i < files.size(); ++i) {
+            const std::string& name = files[i];
+            const std::string path = pref + name;
+            std::error_code ec2;
+            const auto sz = std::filesystem::file_size(path, ec2);
+            const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
+            std::string content;
+            const bool ok = read_text_file(path, content);
+            if (!ok) content = "<missing/unreadable>";
+            const bool truncated = content.size() > 800;
+            if (truncated) content = content.substr(0, 800) + "...<truncated>";
+            code.push_back("    {");
+            code.push_back("      \"name\": \"" + name + "\",");
+            code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
+            code.push_back("      \"content\": " + nlohmann::json(content).dump());
+            code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
+        }
+        code.push_back("  ]");
+        code.push_back("}");
 
         int title_w = 0, title_h = 0;
         text_size(ui.gameover(), "Stored data", title_w, title_h);
         int lh = 0, lw2 = 0;
         text_size(ui.small(), "Ag", lw2, lh);
-        const int pad2 = ui.px(18);
-        const int gap2 = ui.px(4);
-        int boxw = std::max(1, std::min(ui.px(760), win_w - ui.px(12)));
-        const int max_lines = std::max(6, (win_h - ui.px(12) - pad2 * 2 - title_h - ui.px(10)) / std::max(1, lh + gap2));
-        const int shown = std::min(static_cast<int>(lines.size()), max_lines);
-        int boxh = pad2 * 2 + title_h + ui.px(10) + shown * (lh + gap2);
-        if (boxh > win_h - ui.px(12)) boxh = win_h - ui.px(12);
+
+        const int outer_pad = ui.px(16);
+        const int pad2 = ui.px(16);
+        const int code_pad = ui.px(10);
+        const int gap2 = ui.px(2);
+        int boxw = std::max(1, std::min(ui.px(860), win_w - ui.px(12)));
+        int boxh = std::max(1, win_h - ui.px(12));
         int bx = cx - boxw / 2;
         int by = cy - boxh / 2;
         ui.fill_rect(bx, by, boxw, boxh, 26, 26, 26);
         ui.stroke_rect(bx, by, boxw, boxh, 70, 70, 70);
-        int ty = by + pad2;
-        ui.render_text(ui.gameover(), "Stored data", cx, ty + title_h / 2, 255, 255, 255);
-        ty += title_h + ui.px(10);
-        for (int i = 1; i < shown && i < static_cast<int>(lines.size()); ++i) {
+
+        int y = by + pad2;
+        ui.render_text(ui.gameover(), "Stored data", cx, y + title_h / 2, 255, 255, 255);
+        y += title_h + ui.px(10);
+
+        // Код-блок.
+        const int code_x = bx + pad2;
+        const int code_w = boxw - pad2 * 2;
+        const int code_y = y;
+        const int code_h = std::max(1, (by + boxh - pad2) - code_y);
+        ui.fill_rect(code_x, code_y, code_w, code_h, 18, 18, 18);
+        ui.stroke_rect(code_x, code_y, code_w, code_h, 55, 55, 55);
+
+        const int text_x = code_x + code_pad;
+        const int text_w = std::max(1, code_w - code_pad * 2);
+        const int max_lines = std::max(1, (code_h - code_pad * 2) / std::max(1, lh + gap2));
+        const int total = static_cast<int>(code.size());
+        const int max_scroll = std::max(0, total - max_lines);
+        if (st.settings_data_scroll > max_scroll) st.settings_data_scroll = max_scroll;
+        if (st.settings_data_scroll < 0) st.settings_data_scroll = 0;
+
+        auto fit_line = [&](const std::string& s) -> std::string {
+            int w = 0, h = 0;
+            text_size(ui.small(), s.c_str(), w, h);
+            if (w <= text_w) return s;
+            std::string out = s;
+            while (!out.empty()) {
+                out.pop_back();
+                std::string cand = out + "...";
+                text_size(ui.small(), cand.c_str(), w, h);
+                if (w <= text_w) return cand;
+            }
+            return "...";
+        };
+
+        int ty = code_y + code_pad;
+        for (int i = st.settings_data_scroll; i < total && i < st.settings_data_scroll + max_lines; ++i) {
+            const std::string line = fit_line(code[i]);
             int tw2 = 0, th2 = 0;
-            text_size(ui.small(), lines[i].c_str(), tw2, th2);
-            const uint8_t c = (i == 1 || i == 2) ? 225 : 200;
-            ui.render_text(ui.small(), lines[i].c_str(), bx + pad2 + tw2 / 2, ty + lh / 2, c, c, c);
+            text_size(ui.small(), line.c_str(), tw2, th2);
+            ui.render_text(ui.small(), line.c_str(), text_x + tw2 / 2, ty + lh / 2, 210, 210, 210);
             ty += lh + gap2;
         }
-        if (static_cast<int>(lines.size()) > shown) {
-            const std::string more = "... (" + std::to_string(lines.size() - shown) + " more lines)";
-            int tw2 = 0, th2 = 0;
-            text_size(ui.small(), more.c_str(), tw2, th2);
-            ui.render_text(ui.small(), more.c_str(), bx + pad2 + tw2 / 2,
-                           by + boxh - pad2 - lh / 2, 160, 160, 160);
+
+        // Простой индикатор скролла.
+        if (total > max_lines) {
+            const int bar_x = code_x + code_w - ui.px(5);
+            const int bar_y = code_y + ui.px(4);
+            const int bar_h = std::max(1, code_h - ui.px(8));
+            const int thumb_h = std::max(ui.px(14), bar_h * max_lines / total);
+            const int denom = std::max(1, max_scroll);
+            const int thumb_y = bar_y + (bar_h - thumb_h) * st.settings_data_scroll / denom;
+            ui.fill_rect(bar_x, bar_y, ui.px(3), bar_h, 45, 45, 45);
+            ui.fill_rect(bar_x, thumb_y, ui.px(3), thumb_h, 130, 130, 130);
         }
         return;
     }

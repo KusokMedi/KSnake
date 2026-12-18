@@ -103,6 +103,7 @@ struct ScreenState {
     uint64_t settings_fps_inf_at_ms = 0;
     int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings
     bool settings_data_popup = false;
+    int settings_data_scroll = 0;
     SDL_Rect settings_rects[SETTING_COUNT] = {};
     SDL_Rect settings_tracks[SETTING_COUNT] = {};
     SDL_Rect settings_tab_rects[SETTINGS_TAB_COUNT] = {};
