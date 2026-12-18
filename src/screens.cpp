@@ -624,10 +624,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             std::string content;
             const bool ok = read_text_file(path, content);
             if (!ok) content = "<missing/unreadable>";
+            nlohmann::json content_val = content;
+            try { content_val = nlohmann::json::parse(content); } catch (...) { content_val = content; }
             code.push_back("    {");
             code.push_back("      \"name\": \"" + name + "\",");
             code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
-            code.push_back("      \"content\": " + nlohmann::json(content).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+            code.push_back("      \"content\": " + content_val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
             code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
         }
         code.push_back("  ],");
@@ -645,7 +647,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 std::string content;
                 const bool ok = read_text_file(ep, content);
                 if (!ok) content = "<missing/unreadable>";
-                code.push_back("    \"content\": " + nlohmann::json(content).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+                nlohmann::json content_val = content;
+                try { content_val = nlohmann::json::parse(content); } catch (...) { content_val = content; }
+                code.push_back("    \"content\": " + content_val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
             } else {
                 code.push_back("    \"size_bytes\": 0,");
                 code.push_back("    \"content\": null");

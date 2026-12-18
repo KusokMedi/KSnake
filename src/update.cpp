@@ -120,7 +120,7 @@ void UpdateChecker::set_logger(LogFn log) {
 }
 
 std::string UpdateChecker::cache_path() const {
-    return pref_dir_ + "update.dat";
+    return pref_dir_ + "update_check.txt";
 }
 
 void UpdateChecker::save_cache(uint64_t epoch, UpdateState st, const std::string& ver,
@@ -130,10 +130,9 @@ void UpdateChecker::save_cache(uint64_t epoch, UpdateState st, const std::string
     std::ostringstream line;
     line << epoch << ' ' << static_cast<int>(st) << ' '
          << (ver.empty() ? std::string("-") : ver) << ' ' << url << '\n';
-    const std::string blob = encode_blob(line.str(), "update_cache");
-    write_text_file(cache_path(), blob);
-    // Миграция: старый читаемый кэш больше не нужен.
-    remove_file(pref_dir_ + "update_check.txt");
+    write_text_file(cache_path(), line.str());
+    // Удаляем старый зашифрованный формат, если остался.
+    remove_file(pref_dir_ + "update.dat");
 }
 
 void UpdateChecker::set_result(UpdateState st, const std::string& ver, const std::string& url) {
@@ -147,15 +146,13 @@ void UpdateChecker::restore_cached() {
     // результат прошлой проверки восстанавливаем сразу: если игра устарела,
     // пункт меню жёлтый уже на первом кадре, даже если запрос ещё не ушёл
     std::string body;
-    bool loaded = read_text_file(cache_path(), body);
-    std::string plain;
-    if (loaded && decode_blob(body, "update_cache", plain)) {
+    if (!read_text_file(cache_path(), body)) {
+        // Совместимость с предыдущим зашифрованным форматом.
+        std::string enc;
+        if (!read_text_file(pref_dir_ + "update.dat", enc)) return;
+        std::string plain;
+        if (!decode_blob(enc, "update_cache", plain)) return;
         body = plain;
-    } else {
-        // Совместимость со старыми версиями: plain update_check.txt.
-        std::string legacy;
-        if (!read_text_file(pref_dir_ + "update_check.txt", legacy)) return;
-        body = legacy;
     }
     std::istringstream in(body);
     uint64_t epoch = 0;
@@ -201,11 +198,12 @@ void UpdateChecker::mark_checked() {
     std::string body;
     bool got = read_text_file(cache_path(), body);
     std::string plain;
-    if (got && decode_blob(body, "update_cache", plain)) {
+    if (!got) {
+        got = read_text_file(pref_dir_ + "update.dat", body);
+        if (got && decode_blob(body, "update_cache", plain)) body = plain;
+        else got = false;
+    } else if (decode_blob(body, "update_cache", plain)) {
         body = plain;
-        got = true;
-    } else {
-        got = read_text_file(pref_dir_ + "update_check.txt", body);
     }
     if (got) {
         std::istringstream in(body);
@@ -217,8 +215,8 @@ void UpdateChecker::mark_checked() {
     std::ostringstream line;
     line << static_cast<uint64_t>(std::time(nullptr)) << ' ' << old_st << ' '
          << (old_ver.empty() ? std::string("-") : old_ver) << ' ' << old_url << '\n';
-    write_text_file(cache_path(), encode_blob(line.str(), "update_cache"));
-    remove_file(pref_dir_ + "update_check.txt");
+    write_text_file(cache_path(), line.str());
+    remove_file(pref_dir_ + "update.dat");
 }
 
 bool UpdateChecker::background_due(uint64_t now_ms) const {
@@ -234,10 +232,12 @@ void UpdateChecker::start_background_cycle(uint64_t now_ms) {
     std::string body;
     bool got = read_text_file(cache_path(), body);
     std::string plain;
-    if (got && decode_blob(body, "update_cache", plain)) {
+    if (!got) {
+        got = read_text_file(pref_dir_ + "update.dat", body);
+        if (got && decode_blob(body, "update_cache", plain)) body = plain;
+        else got = false;
+    } else if (decode_blob(body, "update_cache", plain)) {
         body = plain;
-    } else {
-        got = read_text_file(pref_dir_ + "update_check.txt", body);
     }
     if (got) {
         std::istringstream in(body);

@@ -145,17 +145,25 @@ void test_save_failure() {
 }
 
 void test_encrypted_and_legacy() {
-    const std::string path = tmp_path("encrypted.dat");
+    const std::string path = tmp_path("plain.json");
     Settings s = default_settings();
     s.volume = 42;
     s.muted = true;
-    check(save_settings(path, s), "save_settings writes encrypted settings");
+    check(save_settings(path, s), "save_settings writes settings");
     std::string raw;
-    check(read_text_file(path, raw), "encrypted settings file readable as bytes");
-    check(raw.find("\"volume\"") == std::string::npos, "saved settings are not plain JSON text");
+    check(read_text_file(path, raw), "settings file readable");
+    check(raw.find("\"volume\"") != std::string::npos, "saved settings are plain JSON text");
     const SettingsLoadResult loaded = load_settings(path);
     check(loaded.loaded && loaded.settings.volume == 42 && loaded.settings.muted,
-          "encrypted settings roundtrip works");
+          "plain settings roundtrip works");
+
+    // Совместимость с предыдущим зашифрованным форматом (.dat).
+    const std::string enc_path = tmp_path("legacy.dat");
+    const std::string blob = encode_blob("{\"volume\":55,\"muted\":false,\"pitch_percent\":9}", "settings");
+    check(write_text_file(enc_path, blob), "write encrypted legacy settings");
+    const SettingsLoadResult er = load_settings(enc_path);
+    check(er.loaded && !er.corrupt && er.settings.volume == 55 && er.settings.pitch_percent == 9,
+          "legacy encrypted settings.dat is accepted for migration");
 
     // Совместимость со старыми версиями (plain JSON).
     const std::string legacy = tmp_path("legacy.json");
@@ -163,8 +171,9 @@ void test_encrypted_and_legacy() {
           "write legacy plain settings");
     const SettingsLoadResult lr = load_settings(legacy);
     check(lr.loaded && !lr.corrupt && lr.settings.volume == 77 && lr.settings.pitch_percent == 9,
-          "legacy plain settings.json is accepted for migration");
+          "legacy plain settings.json is accepted");
     remove_file(path);
+    remove_file(enc_path);
     remove_file(legacy);
 }
 

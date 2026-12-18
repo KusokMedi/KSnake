@@ -55,17 +55,21 @@ bool export_game_data(const std::string& export_path, const Settings& settings, 
         {"fps_limit", settings.fps_limit},
     };
     j["best_score"] = best_score > 0 ? best_score : 0;
-    const std::string blob = encode_blob(j.dump(), "export");
-    return write_text_file(export_path, blob);
+    return write_text_file(export_path, j.dump(2) + "\n");
 }
 
-bool import_game_data(const std::string& export_path, Settings& out_settings, int& out_best_score) {
+bool import_game_data(const std::string& export_path, const std::string& legacy_export_path,
+                      Settings& out_settings, int& out_best_score) {
     std::string body;
-    if (!read_text_file(export_path, body)) return false;
+    if (!read_text_file(export_path, body)) {
+        if (!read_text_file(legacy_export_path, body)) return false;
+    }
     std::string plain;
-    if (!decode_blob(body, "export", plain)) return false;
+    if (decode_blob(body, "export", plain)) {
+        body = plain;
+    }
     try {
-        const auto j = nlohmann::json::parse(plain);
+        const auto j = nlohmann::json::parse(body);
         if (!j.is_object()) return false;
         if (j.value("type", "") != "ksnake-export") return false;
         if (!j.contains("settings") || !j["settings"].is_object()) return false;
@@ -233,10 +237,10 @@ int run(int argc, char* argv[]) {
     }
 
     const std::string pref_dir = user_pref_dir();
-    const std::string scores_path = pref_dir + "scores.dat";
-    const std::string legacy_scores_path = pref_dir + "scores.json";
-    const std::string settings_path = pref_dir + "settings.dat";
-    const std::string legacy_settings_path = pref_dir + "settings.json";
+    const std::string scores_path = pref_dir + "scores.json";
+    const std::string legacy_scores_path = pref_dir + "scores.dat";
+    const std::string settings_path = pref_dir + "settings.json";
+    const std::string legacy_settings_path = pref_dir + "settings.dat";
     auto home_dir = []() -> std::string {
 #ifdef _WIN32
         const char* p = std::getenv("USERPROFILE");
@@ -256,11 +260,13 @@ int run(int argc, char* argv[]) {
 #else
         "/";
 #endif
-    const std::string export_path = home_dir() + path_sep + "KSnake-data-export.ksd";
+    const std::string export_path = home_dir() + path_sep + "KSnake-data-export.json";
+    const std::string legacy_export_path = home_dir() + path_sep + "KSnake-data-export.ksd";
 
     SettingsLoadResult settings_load = load_settings(settings_path);
     bool settings_migrated = false;
     if (!settings_load.loaded && !settings_load.corrupt) {
+        // Совместимость с предыдущим зашифрованным dev-форматом.
         SettingsLoadResult legacy = load_settings(legacy_settings_path);
         if (legacy.loaded) {
             settings_load = legacy;
@@ -1246,6 +1252,7 @@ int run(int argc, char* argv[]) {
                             remove_file(pref_dir + "update.dat");
                             remove_file(pref_dir + "update_check.txt");
                             remove_file(export_path);
+                            remove_file(legacy_export_path);
                             best_score = 0;
                             pending_best = 0;
                             settings = default_settings();
@@ -1256,7 +1263,7 @@ int run(int argc, char* argv[]) {
                         } else if (action == 4) {
                             Settings imported_settings = default_settings();
                             int imported_score = 0;
-                            if (import_game_data(export_path, imported_settings, imported_score)) {
+                            if (import_game_data(export_path, legacy_export_path, imported_settings, imported_score)) {
                                 settings = imported_settings;
                                 save_settings(settings_path, settings);
                                 remove_file(legacy_settings_path);

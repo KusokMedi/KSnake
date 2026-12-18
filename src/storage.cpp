@@ -199,13 +199,15 @@ ScoreLoadResult read_score_unlocked(const std::string& path) {
     std::string body;
     ScoreLoadResult raw = read_score_bytes(path, body);
     if (raw.status != ScoreLoadStatus::Ok) return raw;
-    // Новый формат: обфусцированный контейнер.
+    // Обычный читаемый JSON.
+    ScoreLoadResult parsed = parse_score_body(body);
+    if (parsed.status == ScoreLoadStatus::Ok) return parsed;
+    // Совместимость с предыдущим зашифрованным форматом (.dat).
     std::string plain;
     if (decode_blob(body, "scores", plain)) {
         return parse_score_body(plain);
     }
-    // Совместимость со старыми версиями (1.0-1.1.3): plain JSON scores.json.
-    return parse_score_body(body);
+    return parsed;
 }
 
 // Запись с fsync до rename: иначе после атомарного rename на диск может лечь
@@ -321,9 +323,8 @@ SaveScoreResult save_best_score(const std::string& path, int score) {
     j["best_score"] = target;
     std::string body = j.dump();
     j["sign"] = fnv1a(body);
-    // Внутри контейнера хранится подписанный JSON (совместимый по смыслу),
-    // а снаружи — обфусцированный blob (нечитаемый в блокноте).
-    body = encode_blob(j.dump(), "scores");
+    // Читаемый JSON (подпись защищает от случайной/простой подмены значения).
+    body = j.dump(2) + "\n";
 
     const std::string tmp = path + ".tmp";
     // Файл, помеченный игроком read-only, не трогаем. rename() на POSIX

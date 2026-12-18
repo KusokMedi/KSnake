@@ -88,30 +88,28 @@ SettingsLoadResult load_settings(const std::string& path) {
     std::string body;
     if (!read_text_file(path, body)) return res;
 
-    // Новый формат: обфусцированный контейнер (нечитаемый в блокноте).
-    std::string plain;
-    if (decode_blob(body, "settings", plain)) {
-        bool corrupt = false;
-        Settings s;
-        if (parse_settings_json(plain, s, corrupt)) {
-            res.settings = s;
-            res.loaded = true;
-            return res;
-        }
-        res.corrupt = corrupt;
-        return res;
-    }
-
-    // Совместимость со старыми версиями (1.0-1.1.3): plain JSON settings.json.
+    // Обычный читаемый JSON.
     bool corrupt = false;
     Settings s;
     if (parse_settings_json(body, s, corrupt)) {
         res.settings = s;
         res.loaded = true;
-        // Миграция: сохраняем в новом формате рядом/по новому пути делает вызывающий код.
-        res.corrupt = false;
         return res;
     }
+
+    // Совместимость с предыдущим зашифрованным форматом (.dat).
+    std::string plain;
+    if (decode_blob(body, "settings", plain)) {
+        bool corrupt2 = false;
+        Settings s2;
+        if (parse_settings_json(plain, s2, corrupt2)) {
+            res.settings = s2;
+            res.loaded = true;
+            res.corrupt = false;
+            return res;
+        }
+    }
+
     res.corrupt = corrupt;
     return res;
 }
@@ -127,8 +125,7 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["vsync"] = s.vsync;
     j["fps_unlock"] = s.fps_unlock;
     j["fps_limit"] = s.fps_limit;
-    const std::string blob = encode_blob(j.dump(), "settings");
-    return write_text_file(path, blob);
+    return write_text_file(path, j.dump(2) + "\n");
 }
 
 }  // namespace ks
