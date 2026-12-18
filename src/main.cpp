@@ -479,7 +479,7 @@ int run(int argc, char* argv[]) {
         if (preview) {
             const uint64_t ticks = SDL_GetTicks64();
             if (last_settings_preview_ms == 0 ||
-                ticks - last_settings_preview_ms >= 100) {
+                ticks - last_settings_preview_ms >= 50) {
                 audio.play(SoundId::Click, true);
                 last_settings_preview_ms = ticks;
             }
