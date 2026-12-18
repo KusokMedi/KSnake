@@ -146,7 +146,7 @@ Sections:
 10. Log inspection: step counter and thread/`curl`-related lines from the long run.
 
 > The harness uses the real preference directory `$HOME/.local/share/KSnake/KSnake`
-> and deletes `update_check.txt` there; section 9 copies `scores.json`. Do not point it
+> and deletes `update_check.json` there; section 9 copies `scores.json`. Do not point it
 > at data you cannot reproduce. `settings.json` there is only read; if absent the game
 > uses defaults.
 

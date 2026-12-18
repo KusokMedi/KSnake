@@ -53,6 +53,14 @@ std::string read_file(const std::string& path) {
     return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
+static std::string read_update_cache(const std::string& pref) {
+    std::string body = read_file(pref + "update_check.json");
+    if (!body.empty()) return body;
+    body = read_file(pref + "update.json");
+    if (!body.empty()) return body;
+    return read_file(pref + "update_check.txt");
+}
+
 // Кладёт на PATH stub curl: он получает -o <путь> и пишет туда $KS_STUB_BODY
 // (или ничего и возвращает код $KS_STUB_RC).
 void install_stub_curl(const std::string& dir) {
@@ -368,11 +376,14 @@ void test_poll_transitions() {
         }
         CHECK(u.url() == "https://ex.com/r", "html_url is captured (got \"" + u.url() + "\")");
         CHECK(u.tag() == "v2.0.0", "tag_name is captured (got \"" + u.tag() + "\")");
-        std::string cache = read_file(g_pref + "update_check.txt");
-        CHECK(cache.find(" 2.0 ") != std::string::npos,
-              "result is written to update_check.txt in the formatted form (got \"" + cache + "\")");
+        std::string cache = read_update_cache(g_pref);
+        CHECK(cache.find("\"latest_version\": \"2.0\"") != std::string::npos ||
+                  cache.find(" 2.0 ") != std::string::npos,
+              "result is written to update cache in structured form (got \"" + cache + "\")");
+        CHECK(cache.find("\"state\":") != std::string::npos,
+              "the cache stores the numeric state (got \"" + cache + "\")");
         CHECK(cache.find("Available") == std::string::npos,
-              "the cache stores the numeric state, not its name");
+              "the cache stores numeric state, not enum name as value");
     }
     // Нет curl в PATH -> Failed, а не падение.
     {
@@ -386,7 +397,7 @@ void test_poll_transitions() {
         }
         CHECK(u.state() == UpdateState::Failed, "no curl in PATH -> Failed (got state=" +
                                                     std::to_string(static_cast<int>(u.state())) + ")");
-        CHECK(read_file(g_pref + "update_check.txt").empty(),
+        CHECK(read_file(g_pref + "update_check.json").empty() && read_file(g_pref + "update_check.txt").empty(),
               "Failed result is not cached (cache stays absent)");
     }
     setenv("PATH", old_path.c_str(), 1);
@@ -468,9 +479,6 @@ void test_poll_transitions() {
 }
 
 // ---------------------------------------------------------------- 4.4.5
-static std::string read_update_cache(const std::string& pref) {
-    return read_file(pref + "update_check.txt");
-}
 
 void test_mark_checked() {
     // mark_checked() не должен затирать найденное обновление.
@@ -480,7 +488,7 @@ void test_mark_checked() {
         UpdateChecker u(g_pref, "1.1");
         u.mark_checked();
         std::string body = read_update_cache(g_pref);
-        CHECK(body.find(" 2.0 ") != std::string::npos,
+        CHECK(body.find("\"latest_version\": \"2.0\"") != std::string::npos || body.find(" 2.0 ") != std::string::npos,
               "mark_checked keeps the cached version (got \"" + body + "\")");
         CHECK(body.find("https://ex.com/r") != std::string::npos,
               "mark_checked keeps the cached URL (got \"" + body + "\")");
@@ -491,8 +499,8 @@ void test_mark_checked() {
         UpdateChecker u(g_pref, "1.1");
         u.mark_checked();
         std::string body = read_update_cache(g_pref);
-        CHECK(body.find(" - ") != std::string::npos,
-              "mark_checked writes '-' for a missing version (got \"" + body + "\")");
+        CHECK(body.find("\"latest_version\": null") != std::string::npos || body.find(" - ") != std::string::npos,
+              "mark_checked keeps missing version empty/null (got \"" + body + "\")");
     }
     // Битый кэш: mark_checked обязан заменить его валидным.
     reset_pref();

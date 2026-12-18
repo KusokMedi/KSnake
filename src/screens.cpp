@@ -907,13 +907,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     text_size(ui.small(), "Ag", line_w, line_h);
 
     int pad = ui.px(24);
-    int title_gap = ui.px(12);
-    int tab_h = ui.px(36);
+    int title_gap = ui.px(14);
+    int tab_h = ui.px(40);
     int tab_gap = ui.px(14);
-    int row_h = ui.px(46);
-    int row_gap = ui.px(8);
+    int row_gap = ui.px(10);
     int back_gap = ui.px(18);
-    int back_h = ui.px(46);
+    int back_h = ui.px(48);
 
     const int sound_rows = 4;
     const int video_rows = 4;
@@ -922,15 +921,27 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     if (st.settings_tab == SETTINGS_TAB_VIDEO) visible_rows = video_rows;
     else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
 
-    // Высота панели по текущей вкладке (чтобы Sound/Video не сжимались из-за Data).
+    // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
+    const int pw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
+    const int ph = std::max(1, std::min(std::max(ui.px(360), static_cast<int>(win_h * 0.84)), win_h - ui.px(16)));
+
+    // Подбираем высоту строки так, чтобы 4 базовых ряда заполняли пространство.
+    const int base_rows = 4;
+    auto fixed_h = [&]() {
+        return title_h + title_gap + tab_h + tab_gap + std::max(0, base_rows - 1) * row_gap + back_gap + back_h;
+    };
+    int avail_rows_h = (ph - 2 * pad) - fixed_h();
+    int row_h = (base_rows > 0) ? (avail_rows_h / base_rows) : ui.px(46);
+    row_h = std::clamp(row_h, ui.px(34), ui.px(56));
+
+    // Если не влезает (маленькое окно) — ужимаем зазоры/элементы.
     auto content_height = [&]() {
         return title_h + title_gap + tab_h + tab_gap +
-               visible_rows * row_h + std::max(0, visible_rows - 1) * row_gap +
+               base_rows * row_h + std::max(0, base_rows - 1) * row_gap +
                back_gap + back_h;
     };
-    const int avail_content = win_h - ui.px(16) - 2 * pad;
+    int avail_content = ph - 2 * pad;
     if (avail_content > 0 && content_height() > avail_content) {
-        // Сначала ужимаем зазоры, потом элементы — без пропорционального "сжатия всего".
         int deficit = content_height() - avail_content;
         auto shrink = [&](int& v, int min_v) {
             const int take = std::min(deficit, std::max(0, v - min_v));
@@ -943,12 +954,18 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         shrink(back_gap, ui.px(6));
         shrink(tab_h, ui.px(28));
         shrink(back_h, ui.px(30));
-        shrink(row_h, ui.px(30));
+        shrink(row_h, ui.px(28));
+        shrink(pad, ui.px(10));
+        avail_content = ph - 2 * pad;
+    }
+    // Финальная подгонка row_h под фактическое место (убирает "воздух").
+    avail_rows_h = (ph - 2 * pad) - fixed_h();
+    if (base_rows > 0) {
+        const int fit_row_h = avail_rows_h / base_rows;
+        row_h = std::clamp(fit_row_h, ui.px(28), ui.px(64));
     }
     int content_h = content_height();
-    if (content_h > avail_content && avail_content > 0) content_h = avail_content;
-    const int pw = std::max(1, std::min(ui.px(560), win_w - ui.px(16)));
-    const int ph = std::max(1, std::min(content_h + 2 * pad, win_h - ui.px(16)));
+    (void)content_h;
     const int panel_x = cx - pw / 2;
     const int panel_top = cy - ph / 2;
     ui.fill_rect(panel_x, panel_top, pw, ph, 26, 26, 26);

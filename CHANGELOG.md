@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and delete score/settings/all data with confirmation (deleting settings/all resets
   settings and returns to menu). Changes apply immediately, preview the click sound
   (replacing the previous preview, 25 ms cooldown), and autosave automatically.
-- Game data files in the data folder are stored in a plain readable format (`settings.json`, `scores.json`, `update_check.txt`) with migration
+- Game data files in the data folder are stored in a plain readable format (`settings.json`, `scores.json`, `update_check.json`) with migration
   from legacy 1.0-1.1.3 files and previous encrypted dev builds.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file

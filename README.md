@@ -38,7 +38,7 @@ Read this in [Русский](README_RU.md).
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
 - Best score and settings are stored in the game data folder as plain JSON/text
-  files (`scores.json`, `settings.json`, `update_check.txt`) with integrity checks; legacy 1.0-1.1.3
+  files (`scores.json`, `settings.json`, `update_check.json`) with integrity checks; legacy 1.0-1.1.3
   JSON data is migrated automatically. Best score is merged as a maximum across running
   instances; an unfinished run's score also counts when exiting to the menu or closing the window
 - Update check against GitHub releases: runs in the background at startup (no more than

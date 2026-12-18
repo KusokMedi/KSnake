@@ -120,19 +120,36 @@ void UpdateChecker::set_logger(LogFn log) {
 }
 
 std::string UpdateChecker::cache_path() const {
-    return pref_dir_ + "update_check.txt";
+    return pref_dir_ + "update_check.json";
+}
+
+static const char* update_state_name(UpdateState st) {
+    switch (st) {
+        case UpdateState::Idle: return "idle";
+        case UpdateState::Checking: return "checking";
+        case UpdateState::UpToDate: return "up_to_date";
+        case UpdateState::Available: return "available";
+        case UpdateState::Unknown: return "unknown";
+        case UpdateState::Failed: return "failed";
+        case UpdateState::Ahead: return "ahead";
+    }
+    return "unknown";
 }
 
 void UpdateChecker::save_cache(uint64_t epoch, UpdateState st, const std::string& ver,
                                const std::string& url) const {
-    // Пустая версия пишется как "-": иначе поле пропадает, URL сдвигается на
-    // место версии, и restore_cached читает его как версию (Unknown терялся).
-    std::ostringstream line;
-    line << epoch << ' ' << static_cast<int>(st) << ' '
-         << (ver.empty() ? std::string("-") : ver) << ' ' << url << '\n';
-    write_text_file(cache_path(), line.str());
-    // Удаляем старый зашифрованный формат, если остался.
+    json j;
+    j["checked_at_epoch"] = epoch;
+    j["state"] = static_cast<int>(st);
+    j["state_name"] = update_state_name(st);
+    j["latest_version"] = ver.empty() ? nullptr : json(ver);
+    j["latest_release_url"] = url.empty() ? nullptr : json(url);
+    j["releases_page_url"] = "https://github.com/kusokmedi/KSnake/releases";
+    write_text_file(cache_path(), j.dump(2) + "\n");
+    // Удаляем старые форматы, если остались.
+    remove_file(pref_dir_ + "update_check.txt");
     remove_file(pref_dir_ + "update.dat");
+    remove_file(pref_dir_ + "update.json");
 }
 
 void UpdateChecker::set_result(UpdateState st, const std::string& ver, const std::string& url) {
@@ -147,28 +164,51 @@ void UpdateChecker::restore_cached() {
     // пункт меню жёлтый уже на первом кадре, даже если запрос ещё не ушёл
     std::string body;
     if (!read_text_file(cache_path(), body)) {
-        // Совместимость с предыдущим зашифрованным форматом.
-        std::string enc;
-        if (!read_text_file(pref_dir_ + "update.dat", enc)) return;
-        std::string plain;
-        if (!decode_blob(enc, "update_cache", plain)) return;
-        body = plain;
+        if (!read_text_file(pref_dir_ + "update.json", body)) {
+            if (!read_text_file(pref_dir_ + "update_check.txt", body)) {
+                std::string enc;
+                if (!read_text_file(pref_dir_ + "update.dat", enc)) return;
+                std::string plain;
+                if (!decode_blob(enc, "update_cache", plain)) return;
+                body = plain;
+            }
+        }
     }
-    std::istringstream in(body);
-    uint64_t epoch = 0;
-    std::string st_token;
+
     std::string ver;
-    if (!(in >> epoch >> st_token >> ver)) return;
-    // Состояние из кэша не доверяем: его всё равно пересчитывает
-    // compare_versions. Поэтому токен читаем строкой и разбираем сами — битое
-    // поле вроде "abc" больше не роняет разбор и не выбрасывает хорошую версию.
+    std::string url;
     int st = -1;
-    if (st_token.size() == 1 && st_token[0] >= '0' && st_token[0] <= '9') {
-        st = st_token[0] - '0';
+
+    // Новый формат: JSON.
+    try {
+        const json j = json::parse(body);
+        if (j.is_object()) {
+            if (j.contains("latest_version") && j["latest_version"].is_string()) {
+                ver = j["latest_version"].get<std::string>();
+            }
+            if (j.contains("latest_release_url") && j["latest_release_url"].is_string()) {
+                url = j["latest_release_url"].get<std::string>();
+            }
+            if (j.contains("state") && j["state"].is_number_integer()) {
+                st = j["state"].get<int>();
+            }
+        } else {
+            return;
+        }
+    } catch (...) {
+        // Совместимость со старым plain-форматом: "epoch state version url".
+        std::istringstream in(body);
+        uint64_t epoch = 0;
+        std::string st_token;
+        if (!(in >> epoch >> st_token >> ver)) return;
+        if (st_token.size() == 1 && st_token[0] >= '0' && st_token[0] <= '9') {
+            st = st_token[0] - '0';
+        }
+        std::string rest;
+        std::getline(in, rest);
+        url = trim_str(rest);
+        if (ver == "-") ver.clear();
     }
-    std::string rest;
-    std::getline(in, rest);
-    std::string url = trim_str(rest);
 
     Version remote{};
     Version local{};
@@ -192,31 +232,50 @@ void UpdateChecker::restore_cached() {
 void UpdateChecker::mark_checked() {
     // отмечает факт проверки, сохраняя прежний результат: перезапись одного
     // только времени стирала бы информацию о найденном обновлении
-    uint64_t old_epoch = 0;
     int old_st = -1;
     std::string old_ver, old_url;
     std::string body;
     bool got = read_text_file(cache_path(), body);
-    std::string plain;
+    if (!got) got = read_text_file(pref_dir_ + "update.json", body);
     if (!got) {
-        got = read_text_file(pref_dir_ + "update.dat", body);
-        if (got && decode_blob(body, "update_cache", plain)) body = plain;
-        else got = false;
-    } else if (decode_blob(body, "update_cache", plain)) {
-        body = plain;
+        std::string enc;
+        got = read_text_file(pref_dir_ + "update.dat", enc);
+        std::string plain;
+        if (got && decode_blob(enc, "update_cache", plain)) body = plain;
+        else {
+            got = read_text_file(pref_dir_ + "update_check.txt", body);
+        }
     }
     if (got) {
-        std::istringstream in(body);
-        if (!(in >> old_epoch >> old_st >> old_ver)) old_st = -1;
-        std::string rest;
-        std::getline(in, rest);
-        old_url = trim_str(rest);
+        try {
+            const json j = json::parse(body);
+            if (j.is_object()) {
+                if (j.contains("state") && j["state"].is_number_integer()) old_st = j["state"].get<int>();
+                if (j.contains("latest_version") && j["latest_version"].is_string()) old_ver = j["latest_version"].get<std::string>();
+                if (j.contains("latest_release_url") && j["latest_release_url"].is_string()) old_url = j["latest_release_url"].get<std::string>();
+            } else {
+                got = false;
+            }
+        } catch (...) {
+            std::istringstream in(body);
+            uint64_t old_epoch = 0;
+            std::string st_token;
+            if (in >> old_epoch >> st_token >> old_ver) {
+                if (st_token.size() == 1 && st_token[0] >= '0' && st_token[0] <= '9') old_st = st_token[0] - '0';
+                std::string rest;
+                std::getline(in, rest);
+                old_url = trim_str(rest);
+                if (old_ver == "-") old_ver.clear();
+            } else {
+                old_st = -1;
+                old_ver.clear();
+                old_url.clear();
+            }
+        }
     }
-    std::ostringstream line;
-    line << static_cast<uint64_t>(std::time(nullptr)) << ' ' << old_st << ' '
-         << (old_ver.empty() ? std::string("-") : old_ver) << ' ' << old_url << '\n';
-    write_text_file(cache_path(), line.str());
-    remove_file(pref_dir_ + "update.dat");
+    save_cache(static_cast<uint64_t>(std::time(nullptr)),
+               (old_st >= 0 ? static_cast<UpdateState>(old_st) : UpdateState::Idle),
+               old_ver, old_url);
 }
 
 bool UpdateChecker::background_due(uint64_t now_ms) const {
@@ -231,17 +290,28 @@ void UpdateChecker::start_background_cycle(uint64_t now_ms) {
     uint64_t last = 0;
     std::string body;
     bool got = read_text_file(cache_path(), body);
-    std::string plain;
+    if (!got) got = read_text_file(pref_dir_ + "update.json", body);
     if (!got) {
-        got = read_text_file(pref_dir_ + "update.dat", body);
-        if (got && decode_blob(body, "update_cache", plain)) body = plain;
-        else got = false;
-    } else if (decode_blob(body, "update_cache", plain)) {
-        body = plain;
+        std::string enc;
+        got = read_text_file(pref_dir_ + "update.dat", enc);
+        std::string plain;
+        if (got && decode_blob(enc, "update_cache", plain)) body = plain;
+        else {
+            got = read_text_file(pref_dir_ + "update_check.txt", body);
+        }
     }
     if (got) {
-        std::istringstream in(body);
-        in >> last;
+        try {
+            const json j = json::parse(body);
+            if (j.is_object() && j.contains("checked_at_epoch") && j["checked_at_epoch"].is_number_unsigned()) {
+                last = j["checked_at_epoch"].get<uint64_t>();
+            } else {
+                got = false;
+            }
+        } catch (...) {
+            std::istringstream in(body);
+            in >> last;
+        }
     }
 
     uint64_t now_epoch = static_cast<uint64_t>(std::time(nullptr));

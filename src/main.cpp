@@ -1253,6 +1253,8 @@ int run(int argc, char* argv[]) {
                             remove_file(legacy_settings_path);
                             remove_file(pref_dir + "update.dat");
                             remove_file(pref_dir + "update_check.txt");
+                            remove_file(pref_dir + "update_check.json");
+                            remove_file(pref_dir + "update.json");
                             remove_file(export_path);
                             remove_file(legacy_export_path);
                             best_score = 0;
@@ -1389,6 +1391,8 @@ int run(int argc, char* argv[]) {
                                item == SETTING_FULLSCREEN || item == SETTING_VSYNC ||
                                item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
+                    } else {
+                        screen_state.settings_scroll = std::max(0, screen_state.settings_scroll - dir);
                     }
                 }
             } else if (event.type == SDL_KEYDOWN) {
