@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hover and click sound effects for on-screen buttons and links (main menu,
   pause/Game Over buttons, clickable hints, Credits links, Updates release button),
   mixed through SDL2 audio (no new libraries); overlapping repeats of the same
-  sound start quieter, and missing audio devices or files leave the game silent
-  without failing.
+  sound start quieter, each play uses a slight random pitch variation (~±6%),
+  and missing audio devices or files leave the game silent without failing.
 - CC0 sound assets from Kenney packs in `assets/sounds/` with source mapping and
   license note, packaged into the AppImage and embedded into the single-file
   Windows executable.

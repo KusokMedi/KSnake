@@ -18,6 +18,9 @@ static_assert(sizeof(SOUND_FILES) / sizeof(SOUND_FILES[0]) ==
                   static_cast<size_t>(SoundId::Count),
               "SOUND_FILES must match SoundId");
 
+// Разброс высоты тона при каждом запуске: ±6% (примерно полутон).
+constexpr float kPitchVariation = 0.06f;
+
 std::string find_asset(const char* rel) {
     if (FILE* f = std::fopen(rel, "rb")) {
         std::fclose(f);
@@ -69,6 +72,7 @@ bool Audio::init(LogFn log) {
     }
 
     loaded_count_ = 0;
+    rng_state_ = static_cast<uint32_t>(SDL_GetPerformanceCounter()) | 1u;
     for (Voice& v : voices_) v = Voice{};
     for (int i = 0; i < static_cast<int>(SoundId::Count); ++i) {
         std::string rel = std::string("assets/sounds/") + SOUND_FILES[i];
@@ -122,6 +126,16 @@ uint32_t Audio::duration_ms(SoundId id) const {
 
 void Audio::sdl_callback(void* userdata, Uint8* stream, int len) {
     static_cast<Audio*>(userdata)->mix(stream, len);
+}
+
+uint32_t Audio::next_random() {
+    // xorshift32: дёшево и без дополнительных зависимостей.
+    uint32_t x = rng_state_;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    rng_state_ = x;
+    return x;
 }
 
 bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error) {
@@ -198,7 +212,10 @@ void Audio::play(SoundId id) {
         const size_t channels = static_cast<size_t>(have_.channels);
         for (int i = 0; i < kMaxVoices; ++i) {
             const size_t total = voices_[i].sound->pcm.size() / channels;
-            const size_t remaining = total > voices_[i].frame ? total - voices_[i].frame : 0;
+            const size_t remaining =
+                voices_[i].frame < static_cast<double>(total)
+                    ? total - static_cast<size_t>(voices_[i].frame)
+                    : 0;
             if (remaining < best_remaining) {
                 best_remaining = remaining;
                 slot = i;
@@ -212,10 +229,13 @@ void Audio::play(SoundId id) {
             gain *= 0.5f;
         }
     }
+    const float unit = static_cast<float>(next_random() & 0xFFFFFFu) /
+                       static_cast<float>(0x1000000u);
     voice.active = true;
     voice.sound = &sounds_[index];
-    voice.frame = 0;
+    voice.frame = 0.0;
     voice.gain = gain;
+    voice.pitch = 1.0f + (unit * 2.0f - 1.0f) * kPitchVariation;
     SDL_UnlockAudioDevice(device_);
 }
 
@@ -231,22 +251,34 @@ void Audio::mix(Uint8* stream, int len) {
         if (!voice.active || !voice.sound) continue;
         const size_t total_frames = voice.sound->pcm.size() / channels;
         for (size_t f = 0; f < frames; ++f) {
-            if (voice.frame >= total_frames) {
+            const size_t i0 = static_cast<size_t>(voice.frame);
+            if (i0 >= total_frames) {
                 voice.active = false;
                 break;
             }
+            const size_t i1 = i0 + 1 < total_frames ? i0 + 1 : i0;
+            // При выходе за последний кадр подмешиваем тишину — плавное затухание.
+            const bool has_next = i0 + 1 < total_frames;
+            const float frac =
+                static_cast<float>(voice.frame - static_cast<double>(i0));
             for (size_t c = 0; c < channels; ++c) {
-                const int32_t add = static_cast<int32_t>(std::lround(
-                    static_cast<float>(voice.sound->pcm[voice.frame * channels + c]) *
-                    voice.gain));
+                const float s0 =
+                    static_cast<float>(voice.sound->pcm[i0 * channels + c]);
+                const float s1 = has_next
+                                     ? static_cast<float>(
+                                           voice.sound->pcm[i1 * channels + c])
+                                     : 0.0f;
+                const float sample = s0 + (s1 - s0) * frac;
+                const int32_t add = static_cast<int32_t>(
+                    std::lround(sample * voice.gain));
                 const int32_t mixed = static_cast<int32_t>(out[f * channels + c]) + add;
                 const int32_t clamped =
                     mixed < -32768 ? -32768 : (mixed > 32767 ? 32767 : mixed);
                 out[f * channels + c] = static_cast<int16_t>(clamped);
             }
-            ++voice.frame;
+            voice.frame += static_cast<double>(voice.pitch);
         }
-        if (voice.frame >= total_frames) voice.active = false;
+        if (voice.frame >= static_cast<double>(total_frames)) voice.active = false;
     }
 }
 

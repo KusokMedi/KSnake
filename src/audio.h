@@ -52,20 +52,25 @@ private:
     struct Voice {
         bool active = false;
         const Sound* sound = nullptr;
-        size_t frame = 0;
+        // Позиция чтения в исходных кадрах (дробная — из-за изменения pitch).
+        double frame = 0.0;
         // Каждый следующий наложившийся звук того же типа запускается тише
         // (множитель 0.5), чтобы быстрые наведения не перегружали микшер.
         float gain = 1.0f;
+        // Случайный pitch в пределах ±6% (~полутон) делает повторы живее.
+        float pitch = 1.0f;
     };
 
     static void sdl_callback(void* userdata, Uint8* stream, int len);
     void mix(Uint8* stream, int len);
     bool load_sound(Sound& sound, const std::string& file, std::string& error);
+    uint32_t next_random();
 
     SDL_AudioDeviceID device_ = 0;
     SDL_AudioSpec have_{};
     Sound sounds_[static_cast<int>(SoundId::Count)];
     Voice voices_[kMaxVoices];
+    uint32_t rng_state_ = 0x9E3779B9u;
     int loaded_count_ = 0;
     bool audio_subsystem_ = false;
     LogFn log_;

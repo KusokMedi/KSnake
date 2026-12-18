@@ -22,9 +22,9 @@ Read this in [Русский](README_RU.md).
 - Keyboard and mouse controls (menu selection, clickable on-screen buttons)
 - Hover and click sound effects for on-screen buttons and links (main menu,
   pause/Game Over buttons, clickable hints, Credits links, Updates release button);
-  each overlapping repeat of the same sound starts quieter (CC0 assets from Kenney,
-  played through SDL2 audio; without an audio device or sound files the game runs
-  silently)
+  each overlapping repeat of the same sound starts quieter and every play gets a
+  slight random pitch variation (~±6%) (CC0 assets from Kenney, played through SDL2
+  audio; without an audio device or sound files the game runs silently)
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
