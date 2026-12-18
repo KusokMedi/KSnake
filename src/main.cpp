@@ -989,7 +989,7 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings &&
                     screen_state.settings_fps_input_active) {
                     for (const char* p = event.text.text; *p; ++p) {
-                        if (*p >= '0' && *p <= '9' && screen_state.settings_fps_input.size() < 3) {
+                        if (*p >= '0' && *p <= '9' && screen_state.settings_fps_input.size() < 5) {
                             screen_state.settings_fps_input.push_back(*p);
                         }
                     }

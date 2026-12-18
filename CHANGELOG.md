@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and missing audio devices or files leave the game silent without failing.
 - Settings screen (Sound/Video tabs): master volume 0–100% in 1% steps, mute,
   pitch variation toggle and range 0–15%, fullscreen-on-start, VSync, and SCFL
-  (Set Custom Fps Limit, 10–999; VSync and SCFL are mutually exclusive and one
+  (Set Custom Fps Limit, 10–10000; VSync and SCFL are mutually exclusive and one
   must stay enabled);
   changes apply immediately, preview the click sound (replacing the previous
   preview, 25 ms cooldown), and autosave to `settings.json`.

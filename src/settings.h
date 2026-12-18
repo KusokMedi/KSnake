@@ -11,7 +11,7 @@ constexpr int SETTINGS_PITCH_MIN = 0;
 constexpr int SETTINGS_PITCH_MAX = 15;
 constexpr int SETTINGS_PITCH_DEFAULT = 6;
 constexpr int SETTINGS_FPS_LIMIT_MIN = 10;
-constexpr int SETTINGS_FPS_LIMIT_MAX = 999;
+constexpr int SETTINGS_FPS_LIMIT_MAX = 10000;
 constexpr int SETTINGS_FPS_LIMIT_DEFAULT = 300;
 
 // Пользовательские настройки, сохраняются в settings.json в каталоге игры.

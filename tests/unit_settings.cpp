@@ -51,7 +51,7 @@ void test_sanitize() {
 
     s.volume = 150;
     s.pitch_percent = 99;
-    s.fps_limit = 5000;
+    s.fps_limit = 50000;
     s = sanitize_settings(s);
     check(s.volume == 100 && s.pitch_percent == 15, "large values clamp to maximum");
     check(s.fps_limit == SETTINGS_FPS_LIMIT_MAX, "fps limit clamps to max");
