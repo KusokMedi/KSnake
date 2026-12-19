@@ -86,6 +86,9 @@ public:
 
     void fill_rect(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b);
     void stroke_rect(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b);
+    // Ограничивает последующую отрисовку прямоугольной областью (для скролла).
+    void set_clip_rect(int x, int y, int w, int h);
+    void clear_clip_rect();
     void draw_dim(uint8_t alpha);
     void draw_checker(int w, int h, int sq = CHECKER_SQ);
     void draw_cell(int x, int y, uint8_t r, uint8_t g, uint8_t b);

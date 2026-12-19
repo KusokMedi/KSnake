@@ -855,12 +855,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int btn_y = code_y + code_h + btn_gap;
         st.settings_data_copy_rect = {code_x, btn_y, btn_w, btn_h};
         st.settings_data_back_rect = {code_x + btn_w + ui.px(10), btn_y, code_w - btn_w - ui.px(10), btn_h};
-        auto draw_green = [&](const SDL_Rect& r, const char* label, bool hover) {
-            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 56 : 20, hover ? 110 : 40, hover ? 62 : 24);
-            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 255, 175);
-            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
-                           hover ? 150 : 46, hover ? 255 : 204, hover ? 175 : 113);
-        };
         auto draw_red = [&](const SDL_Rect& r, const char* label, bool hover) {
             ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 46, hover ? 40 : 22, hover ? 40 : 22);
             if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
@@ -906,61 +900,23 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int line_w = 0, line_h = 0;
     text_size(ui.small(), "Ag", line_w, line_h);
 
-    const bool small_h = win_h < ui.px(560);
+    // Размеры элементов фиксированы относительно масштаба UI и не зависят от высоты
+    // окна: на маленьком окне контент прокручивается, а не сжимается.
     int pad = ui.px(24);
     int title_gap = ui.px(14);
     int tab_h = ui.px(40);
     int tab_gap = ui.px(14);
     int row_gap = ui.px(10);
-    int back_gap = ui.px(18);
+    int row_h = ui.px(46);
     int back_h = ui.px(48);
 
-    const int sound_rows = 4;
-    const int video_rows = 4;
-    const int data_rows = 8; // кнопки Data (+ статус)
-    int visible_rows = sound_rows;
-    if (st.settings_tab == SETTINGS_TAB_VIDEO) visible_rows = video_rows;
-    else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
-
     // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
-    const int outer_margin = small_h ? ui.px(4) : ui.px(16);
-    const double h_ratio = small_h ? 0.985 : 0.84;
-    const int pw = std::max(1, std::min(ui.px(620), win_w - (small_h ? ui.px(8) : ui.px(16))));
+    const int outer_margin = ui.px(16);
+    const double h_ratio = 0.84;
+    const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
     const int ph = std::max(1, std::min(std::max(ui.px(280), static_cast<int>(win_h * h_ratio)),
                                         win_h - outer_margin));
 
-    // Подбираем высоту строки так, чтобы 4 базовых ряда заполняли пространство.
-    const int base_rows = 4;
-    auto fixed_h = [&]() {
-        return title_h + title_gap + tab_h + tab_gap + std::max(0, base_rows - 1) * row_gap + back_gap + back_h;
-    };
-    int avail_rows_h = (ph - 2 * pad) - fixed_h();
-    int row_h = (base_rows > 0) ? (avail_rows_h / base_rows) : ui.px(46);
-    row_h = std::max(ui.px(34), row_h);
-
-    auto content_height = [&]() {
-        return title_h + title_gap + tab_h + tab_gap +
-               base_rows * row_h + std::max(0, base_rows - 1) * row_gap +
-               back_gap + back_h;
-    };
-    int avail_content = ph - 2 * pad;
-    // Не сжимаем отступы/кнопки: если не влезает — будет скролл области контента.
-    if (avail_content > 0 && content_height() > avail_content) {
-        // Минимально ужимаем только внешние gaps, но не размеры кнопок/строк.
-        int deficit = content_height() - avail_content;
-        auto shrink = [&](int& v, int min_v) {
-            const int take = std::min(deficit, std::max(0, v - min_v));
-            v -= take;
-            deficit -= take;
-        };
-        shrink(back_gap, ui.px(8));
-        shrink(title_gap, ui.px(8));
-        shrink(tab_gap, ui.px(8));
-        shrink(row_gap, ui.px(6));
-        // row_h/tab_h/back_h/pad не трогаем (размеры как в полном окне).
-    }
-    int content_h = content_height();
-    (void)content_h;
     const int panel_x = cx - pw / 2;
     const int panel_top = cy - ph / 2;
     ui.fill_rect(panel_x, panel_top, pw, ph, 26, 26, 26);
@@ -1013,13 +969,21 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const int back_y_pos = panel_top + ph - pad - back_h;
     const int content_top = y;
     const int content_bottom_limit = back_y_pos - ui.px(6);
+    const int view_h = std::max(0, content_bottom_limit - content_top);
+
+    // Прячем частично прокрученные строки за границами области контента.
+    auto clip_to_content = [&](SDL_Rect r) -> SDL_Rect {
+        if (r.y < content_top) {
+            r.h -= content_top - r.y;
+            r.y = content_top;
+        }
+        if (r.y + r.h > content_bottom_limit) r.h = content_bottom_limit - r.y;
+        if (r.w <= 0 || r.h <= 0) return {0, 0, 0, 0};
+        return r;
+    };
 
     if (st.settings_tab != SETTINGS_TAB_DATA) {
-        const int rows_total_h = visible_rows * row_h + std::max(0, visible_rows - 1) * row_gap;
-        const int view_h = std::max(1, content_bottom_limit - content_top);
-        const int max_panel_scroll = std::max(0, rows_total_h - view_h);
-        if (st.settings_panel_scroll > max_panel_scroll) st.settings_panel_scroll = max_panel_scroll;
-        if (st.settings_panel_scroll < 0) st.settings_panel_scroll = 0;
+        st.settings_scroll = 0;
     } else {
         st.settings_panel_scroll = 0;
     }
@@ -1027,7 +991,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     if (st.settings_tab == SETTINGS_TAB_DATA) {
         auto draw_gray = [&](int id, const char* label, int by) {
             SDL_Rect r{row_x, by, row_w, row_h};
-            st.settings_rects[id] = r;
+            st.settings_rects[id] = clip_to_content(r);
             const bool hover = st.settings_hover == id;
             ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 62 : 42, hover ? 62 : 42, hover ? 62 : 42);
             if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 150, 150);
@@ -1036,35 +1000,37 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         };
         auto draw_red = [&](int id, const char* label, int by) {
             SDL_Rect r{row_x, by, row_w, row_h};
-            st.settings_rects[id] = r;
+            st.settings_rects[id] = clip_to_content(r);
             const bool hover = st.settings_hover == id;
             ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 60, hover ? 40 : 24, hover ? 40 : 24);
             if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
             ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
                            hover ? 255 : 231, hover ? 120 : 90, hover ? 120 : 90);
         };
-        const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
-        const int min_slot_h = ui.px(34) + row_gap;
-        int visible_slots = std::max(1, (content_bottom_limit - content_top + row_gap) / std::max(1, min_slot_h));
-        visible_slots = std::min(visible_slots, total_slots);
-        const int avail_h = content_bottom_limit - content_top;
-        // Распределяем высоту так, чтобы не было пустоты внизу.
-        row_h = (visible_slots > 0)
-                    ? (avail_h - (visible_slots - 1) * row_gap) / visible_slots
-                    : row_h;
-        row_h = std::max(ui.px(28), row_h);
+        const bool status_active =
+            !st.settings_data_status.empty() && f.now < st.settings_data_status_until;
+        const int total_slots =
+            3 + ((st.settings_confirm_action == 0) ? 3 : 2) + (status_active ? 1 : 0);
         const int slot_h = row_h + row_gap;
-        const int content_bottom = content_top + visible_slots * slot_h - row_gap;
+        const int content_height =
+            (total_slots > 0) ? total_slots * row_h + (total_slots - 1) * row_gap : 0;
+        const int overflow = std::max(0, content_height - view_h);
+        int visible_slots = (view_h + row_gap) / std::max(1, slot_h);
+        visible_slots = std::clamp(visible_slots, 1, std::max(1, total_slots));
         const int max_scroll = std::max(0, total_slots - visible_slots);
         if (st.settings_scroll > max_scroll) st.settings_scroll = max_scroll;
         if (st.settings_scroll < 0) st.settings_scroll = 0;
+        // На последнем шаге прижимаем содержимое к низу области: иначе при
+        // некратном остатке под последней кнопкой оставалась бы пустая полоса.
+        const int scroll_px = (max_scroll == 0) ? 0
+            : ((st.settings_scroll >= max_scroll) ? overflow : st.settings_scroll * slot_h);
 
         auto slot_visible = [&](int slot) -> bool {
-            const int sy = content_top + (slot - st.settings_scroll) * slot_h;
-            return sy + row_h > content_top - 1 && sy < content_bottom;
+            const int sy = content_top + slot * slot_h - scroll_px;
+            return sy + row_h > content_top && sy < content_bottom_limit;
         };
         auto slot_y = [&](int slot) -> int {
-            return content_top + (slot - st.settings_scroll) * slot_h;
+            return content_top + slot * slot_h - scroll_px;
         };
 
         // Сбрасываем rects data-кнопок (на случай прокрутки/переключения режима).
@@ -1077,6 +1043,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         st.settings_rects[SETTING_DATA_CONFIRM_YES] = {0,0,0,0};
         st.settings_rects[SETTING_DATA_CONFIRM_NO] = {0,0,0,0};
 
+        ui.set_clip_rect(panel_x + 1, content_top, pw - 2, view_h);
         int slot = 0;
         if (slot_visible(slot)) draw_gray(SETTING_DATA_SHOW, "Show all stored data", slot_y(slot));
         slot++;
@@ -1110,8 +1077,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 const int bw2 = (row_w - ui.px(12)) / 2;
                 SDL_Rect yes_r{row_x, yy, bw2, row_h};
                 SDL_Rect no_r{row_x + bw2 + ui.px(12), yy, bw2, row_h};
-                st.settings_rects[SETTING_DATA_CONFIRM_YES] = yes_r;
-                st.settings_rects[SETTING_DATA_CONFIRM_NO] = no_r;
+                st.settings_rects[SETTING_DATA_CONFIRM_YES] = clip_to_content(yes_r);
+                st.settings_rects[SETTING_DATA_CONFIRM_NO] = clip_to_content(no_r);
                 const bool hy = st.settings_hover == SETTING_DATA_CONFIRM_YES;
                 const bool hn = st.settings_hover == SETTING_DATA_CONFIRM_NO;
                 const bool yes_red = (st.settings_confirm_action == 3);
@@ -1134,26 +1101,27 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             slot++;
         }
 
-        if (!st.settings_data_status.empty() && f.now < st.settings_data_status_until) {
+        if (status_active) {
             if (slot_visible(slot)) {
                 ui.render_text(ui.small(), st.settings_data_status.c_str(), row_x + row_w / 2,
                                slot_y(slot) + row_h / 2, 180, 220, 180);
             }
+            slot++;
         }
+
+        ui.clear_clip_rect();
 
         // Простой индикатор скролла.
         if (max_scroll > 0) {
             const int bar_x = panel_x + pw - ui.px(10);
             const int bar_y = content_top;
-            const int bar_h = std::max(1, content_bottom - content_top);
-            const int thumb_h = std::max(ui.px(16), bar_h * visible_slots / std::max(1, total_slots));
-            const int thumb_y = bar_y + (bar_h - thumb_h) * st.settings_scroll / max_scroll;
+            const int bar_h = std::max(1, view_h);
+            const int thumb_h =
+                std::min(bar_h, std::max(ui.px(16), bar_h * visible_slots / std::max(1, total_slots)));
+            const int thumb_y = bar_y + (bar_h - thumb_h) * scroll_px / std::max(1, overflow);
             ui.fill_rect(bar_x, bar_y, ui.px(6), bar_h, 45, 45, 45);
             ui.fill_rect(bar_x, thumb_y, ui.px(6), thumb_h, 140, 140, 140);
         }
-
-        // Выравниваем y под общий layout (Back рисуется после блока).
-        y = panel_top + pad + title_h + title_gap + tab_h + tab_gap + visible_rows * (row_h + row_gap);
     } else {
         enum class RowKind { Slider, Toggle, FpsInput };
         struct RowDef {
@@ -1175,7 +1143,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             {SETTING_FULLSCREEN, "Fullscreen on start", RowKind::Toggle, nullptr},
         };
         const RowDef* rows = (st.settings_tab == SETTINGS_TAB_SOUND) ? sound_rows_def : video_rows_def;
-        const int row_count = visible_rows;
+        const int row_count = 4;
 
         auto item_value = [&](int id) -> int {
             if (id == SETTING_VOLUME) return s.volume;
@@ -1192,19 +1160,24 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             return false;
         };
 
+        const int rows_total_h = row_count * row_h + std::max(0, row_count - 1) * row_gap;
+        const int max_panel_scroll = std::max(0, rows_total_h - view_h);
+        if (st.settings_panel_scroll > max_panel_scroll) st.settings_panel_scroll = max_panel_scroll;
+        if (st.settings_panel_scroll < 0) st.settings_panel_scroll = 0;
+
+        ui.set_clip_rect(panel_x + 1, content_top, pw - 2, view_h);
         for (int i = 0; i < row_count; ++i) {
             const RowDef& def = rows[i];
-            const int draw_y = y - st.settings_panel_scroll;
+            const int draw_y = content_top + i * (row_h + row_gap) - st.settings_panel_scroll;
             const SDL_Rect row{row_x, draw_y, row_w, row_h};
             const bool visible = (draw_y + row_h > content_top && draw_y < content_bottom_limit);
             if (!visible) {
                 st.settings_rects[def.id] = {0,0,0,0};
                 st.settings_tracks[def.id] = {0,0,0,0};
                 st.settings_help_rects[def.id] = {0,0,0,0};
-                y += row_h + row_gap;
                 continue;
             }
-            st.settings_rects[def.id] = row;
+            st.settings_rects[def.id] = clip_to_content(row);
             const bool hover = st.settings_hover == def.id;
             const bool dimmed = settings_item_dimmed(s, def.id);
             if (hover && !dimmed) ui.fill_rect(row.x, row.y, row.w, row.h, 34, 34, 34);
@@ -1221,7 +1194,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 int hw = 0, hh = 0;
                 text_size(ui.small(), help.c_str(), hw, hh);
                 SDL_Rect hr{row.x + lw + ui.px(8), cy_row - hh / 2 - ui.px(2), hw + ui.px(4), hh + ui.px(4)};
-                st.settings_help_rects[def.id] = hr;
+                st.settings_help_rects[def.id] = clip_to_content(hr);
                 const bool hhover = st.settings_hover == (200 + def.id);
                 ui.render_text(ui.small(), help.c_str(), hr.x + hr.w / 2, cy_row,
                                hhover ? 255 : 140, hhover ? 220 : 170, hhover ? 120 : 140);
@@ -1295,8 +1268,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
                 const uint8_t vc = dimmed ? 120 : 235;
                 ui.render_text(ui.small(), shown.c_str(), bx + box_w / 2, cy_row, vc, vc, vc);
             }
-            y += row_h + row_gap;
         }
+        ui.clear_clip_rect();
     }
 
     const int bw = row_w;

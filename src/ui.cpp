@@ -200,6 +200,15 @@ void Ui::fill_rect(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b) 
     SDL_RenderFillRect(renderer_, &rect);
 }
 
+void Ui::set_clip_rect(int x, int y, int w, int h) {
+    SDL_Rect r{x, y, w < 0 ? 0 : w, h < 0 ? 0 : h};
+    SDL_RenderSetClipRect(renderer_, &r);
+}
+
+void Ui::clear_clip_rect() {
+    SDL_RenderSetClipRect(renderer_, nullptr);
+}
+
 void Ui::stroke_rect(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b) {
     SDL_SetRenderDrawColor(renderer_, r, g, b, 255);
     SDL_Rect rect{x, y, w, h};

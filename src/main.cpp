@@ -1394,7 +1394,8 @@ int run(int argc, char* argv[]) {
                                item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
                     } else {
-                        screen_state.settings_panel_scroll = std::max(0, screen_state.settings_panel_scroll - dir * 32);
+                        screen_state.settings_panel_scroll =
+                            std::max(0, screen_state.settings_panel_scroll - dir * ui.px(32));
                     }
                 }
             } else if (event.type == SDL_KEYDOWN) {
