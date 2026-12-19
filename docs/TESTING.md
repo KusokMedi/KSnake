@@ -50,7 +50,7 @@ validate layout or visuals — use the visual matrix for that.
 
 ## 3. Unit tests
 
-There are five standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
+There are six standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
 returns non-zero when anything fails.
 
 ```bash
@@ -80,15 +80,21 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     tests/unit_update.cpp src/update.cpp src/util.cpp src/version.cpp \
     -o tests/build/unit_update $(pkg-config --cflags --libs sdl2) -lSDL2_ttf -pthread
 
+# Save-file dialog statuses (uses stub zenity/kdialog scripts on PATH)
+g++ -std=c++17 -O1 -Wall -Wextra -I src \
+    tests/unit_filedialog.cpp src/filedialog.cpp src/util.cpp \
+    -o tests/build/unit_filedialog
+
 SDL_VIDEODRIVER=dummy tests/build/unit_game
 SDL_AUDIODRIVER=dummy tests/build/unit_audio
 tests/build/unit_settings
 SDL_VIDEODRIVER=dummy tests/build/unit_util
 SDL_VIDEODRIVER=dummy tests/build/unit_update
+tests/build/unit_filedialog
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_settings` 45/0, `unit_util` 162/0, `unit_update` 83/0.
+`unit_settings` 45/0, `unit_util` 165/0, `unit_update` 84/0, `unit_filedialog` 12/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
@@ -115,6 +121,9 @@ Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
   preference directory. Version checks include four-part
   numbers (`1.1.2.1`): parsing keeps the fourth part, formatting round-trips it, and
   comparison orders `1.1.2 < 1.1.2.1 < 1.1.3`.
+- `unit_filedialog` stubs `zenity`/`kdialog` on `PATH` and covers chosen path parsing
+  (spaces, UTF-8, trailing newline), cancel/empty output, error exit codes, kdialog
+  fallback, missing binaries and headless/no-display fallback to the in-game path field.
 
 > The `tests/unit_*.cpp` headers point here for their build and run commands; there is
 > no separate build script for them.

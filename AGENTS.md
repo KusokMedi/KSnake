@@ -76,7 +76,8 @@ The following is a historical module map; verify it against the current reposito
 | `src/update.h/.cpp` | Update checks, cache, background thread, GitHub API interaction, update indication |
 | `src/storage.h/.cpp` | User data directory and score persistence (`scores.json`) |
 | `src/version.h/.cpp` | Version reading |
-| `src/util.h/.cpp` | String helpers, `parse_version`, `compare_versions`, `fnv1a` |
+| `src/util.h/.cpp` | String helpers, `parse_version`, `compare_versions`, `fnv1a`, process helpers |
+| `src/filedialog.h/.cpp` | Native save-file dialog wrapper (zenity/kdialog on Linux, PowerShell on Windows) with fallback status |
 | `src/winlive.h/.cpp` | Redraw on Windows during the modal window move/resize loop (window procedure subclass + timer); no-op elsewhere |
 
 ### Boundaries and additions

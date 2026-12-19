@@ -59,6 +59,14 @@ bool remove_file(const std::string& path);
 bool run_process(const std::vector<std::string>& args, int* exit_code = nullptr);
 bool spawn_detached(const std::vector<std::string>& args);
 
+// Как run_process, но stdout дочернего процесса читается в out, а stderr
+// отбрасывается. Нужен для системных диалогов (zenity/kdialog/PowerShell),
+// которые печатают выбранный путь в stdout. На POSIX отсутствующий бинарник,
+// как и у run_process, даёт true и код возврата 127 (execvp); на Windows
+// CreateProcess возвращает false.
+bool run_process_capture(const std::vector<std::string>& args, std::string& out,
+                         int* exit_code = nullptr);
+
 #ifdef _WIN32
 // Нужен ShellExecuteW в main.cpp: он принимает только wide-строку.
 std::wstring utf8_to_wide(const std::string& s);

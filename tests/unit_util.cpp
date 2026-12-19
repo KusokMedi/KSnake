@@ -486,6 +486,28 @@ void test_atomicity_and_pref_dir() {
     remove_file(p);
 }
 
+void test_run_process_capture() {
+    std::string out;
+    int rc = -1;
+    bool ran = run_process_capture({"/bin/sh", "-c", "printf 'hello\n'"}, out, &rc);
+    CHECK(ran && rc == 0 && out == "hello\n",
+          "run_process_capture reads stdout (got rc=" + std::to_string(rc) + " out=\"" + out + "\")");
+
+    out.clear();
+    rc = -1;
+    ran = run_process_capture({"/bin/sh", "-c", "printf 'out'; printf 'err' >&2; exit 7"}, out, &rc);
+    CHECK(ran && rc == 7 && out == "out",
+          "run_process_capture returns exit code and ignores stderr (got rc=" +
+              std::to_string(rc) + " out=\"" + out + "\")");
+
+    out = "stale";
+    rc = -1;
+    ran = run_process_capture({"ks_definitely_missing_binary_xyz"}, out, &rc);
+    CHECK(ran && rc == 127 && out.empty(),
+          "run_process_capture reports missing program as rc=127 with empty output (got rc=" +
+              std::to_string(rc) + " out=\"" + out + "\")");
+}
+
 void test_pref_dir() {
     std::string d = user_pref_dir();
     CHECK(!d.empty(), "user_pref_dir never returns an empty string");
@@ -651,6 +673,7 @@ int main(int argc, char** argv) {
     test_atomicity_and_pref_dir();
     test_pref_dir();
     test_pref_dir_subprocess();
+    test_run_process_capture();
 
     std::printf("\nunit_util: pass=%d fail=%d\n", g_pass, g_fail);
     for (const std::string& s : g_failed) std::printf("  failed: %s\n", s.c_str());

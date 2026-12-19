@@ -243,7 +243,134 @@ bool spawn(const std::vector<std::string>& args, bool wait, int* exit_code) {
     return true;
 }
 
+// Запуск с захватом stdout. Возвращает false только если CreateProcess не
+// удалось запустить процесс.
+bool spawn_capture(const std::vector<std::string>& args, std::string& out, int* exit_code) {
+    out.clear();
+    if (args.empty() || args[0].empty()) return false;
+    if (exit_code) *exit_code = -1;
+
+    std::wstring cmd;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i) cmd += L' ';
+        cmd += utf8_to_wide(quote_win_arg(args[i]));
+    }
+    std::vector<wchar_t> cmd_buf(cmd.begin(), cmd.end());
+    cmd_buf.push_back(L'\0');
+
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+    HANDLE read_pipe = nullptr;
+    HANDLE write_pipe = nullptr;
+    if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0)) return false;
+    if (!SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0)) {
+        CloseHandle(read_pipe);
+        CloseHandle(write_pipe);
+        return false;
+    }
+
+    // stdin и stderr уводим в NUL: унаследованный stdin может быть занят, а
+    // ошибки/предупреждения PowerShell не должны попадать в захваченный stdout
+    // вместе с выбранным путём.
+    HANDLE nul_in = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                                OPEN_EXISTING, 0, nullptr);
+    HANDLE nul_err = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                                 OPEN_EXISTING, 0, nullptr);
+    STARTUPINFOW si;
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = (nul_in != INVALID_HANDLE_VALUE) ? nul_in : GetStdHandle(STD_INPUT_HANDLE);
+    si.hStdOutput = write_pipe;
+    si.hStdError = (nul_err != INVALID_HANDLE_VALUE) ? nul_err : write_pipe;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&pi, sizeof(pi));
+
+    KillOnCloseJob job(true);
+    if (!CreateProcessW(nullptr, cmd_buf.data(), nullptr, nullptr, TRUE,
+                        CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        if (nul_in != INVALID_HANDLE_VALUE) CloseHandle(nul_in);
+        if (nul_err != INVALID_HANDLE_VALUE) CloseHandle(nul_err);
+        CloseHandle(read_pipe);
+        CloseHandle(write_pipe);
+        return false;
+    }
+    if (nul_in != INVALID_HANDLE_VALUE) CloseHandle(nul_in);
+    if (nul_err != INVALID_HANDLE_VALUE) CloseHandle(nul_err);
+    if (job.handle) AssignProcessToJobObject(job.handle, pi.hProcess);
+    CloseHandle(write_pipe);
+    CloseHandle(pi.hThread);
+
+    char buf[4096];
+    DWORD n = 0;
+    while (ReadFile(read_pipe, buf, sizeof(buf), &n, nullptr) && n > 0) {
+        out.append(buf, n);
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 0;
+    if (GetExitCodeProcess(pi.hProcess, &code)) {
+        if (exit_code) *exit_code = static_cast<int>(code);
+    }
+    CloseHandle(pi.hProcess);
+    CloseHandle(read_pipe);
+    return true;
+}
+
 #else  // POSIX
+
+bool spawn_capture(const std::vector<std::string>& args, std::string& out, int* exit_code) {
+    out.clear();
+    if (args.empty() || args[0].empty()) return false;
+    if (exit_code) *exit_code = -1;
+
+    std::vector<char*> argv;
+    argv.reserve(args.size() + 1);
+    for (const std::string& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+
+    int pipefd[2];
+    if (pipe(pipefd) != 0) return false;
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return false;
+    }
+    if (pid == 0) {
+        prctl(PR_SET_PDEATHSIG, SIGTERM);
+        if (getppid() == 1) _exit(127);
+        setsid();
+        close(pipefd[0]);
+        dup2(pipefd[1], STDOUT_FILENO);
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > STDERR_FILENO) close(devnull);
+        }
+        if (pipefd[1] != STDOUT_FILENO) close(pipefd[1]);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+    close(pipefd[1]);
+    char buf[4096];
+    ssize_t n = 0;
+    while ((n = read(pipefd[0], buf, sizeof(buf))) > 0) out.append(buf, static_cast<size_t>(n));
+    if (n < 0 && errno == EINTR) {
+        // дочитываем после сигнала
+        while ((n = read(pipefd[0], buf, sizeof(buf))) > 0) out.append(buf, static_cast<size_t>(n));
+    }
+    close(pipefd[0]);
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) break;
+    }
+    if (exit_code) {
+        *exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+    }
+    return true;
+}
 
 bool spawn(const std::vector<std::string>& args, bool wait, int* exit_code) {
     if (args.empty() || args[0].empty()) return false;
@@ -291,6 +418,11 @@ bool run_process(const std::vector<std::string>& args, int* exit_code) {
 
 bool spawn_detached(const std::vector<std::string>& args) {
     return spawn(args, false, nullptr);
+}
+
+bool run_process_capture(const std::vector<std::string>& args, std::string& out,
+                         int* exit_code) {
+    return spawn_capture(args, out, exit_code);
 }
 
 namespace {

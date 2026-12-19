@@ -112,6 +112,12 @@ struct ScreenState {
     uint64_t settings_fps_inf_at_ms = 0;
     int settings_confirm_action = 0; // 0=none, 1=delete scores, 2=delete settings, 3=delete all, 4=import
     bool settings_data_popup = false;
+    bool settings_export_popup = false;
+    std::string settings_export_path;
+    std::string settings_export_error;
+    int settings_export_hover = -1; // 0=cancel, 1=export
+    SDL_Rect settings_export_cancel_rect = {0, 0, 0, 0};
+    SDL_Rect settings_export_export_rect = {0, 0, 0, 0};
     int settings_data_scroll = 0;
     int settings_data_scroll_max = 0;
     int settings_data_visible_lines = 1;

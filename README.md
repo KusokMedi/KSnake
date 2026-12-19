@@ -29,8 +29,10 @@ Read this in [Русский](README_RU.md).
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
   pitch variation on/off and range 0–15%, fullscreen-on-start, VSync and SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
-  must stay enabled); Data tab shows all stored game data, exports/imports data
-  (`KSnake-data-export.json` in your home directory, readable JSON export file),
+  must stay enabled); Data tab shows all stored game data, exports data through a system
+  save dialog so the destination can be chosen (defaulting to `KSnake-data-export.json` in
+  your home directory; when no system dialog is available, an in-game path field is shown),
+  imports the readable JSON export from `KSnake-data-export.json` in your home directory,
   and can delete score/settings/all data (with confirmation). Changes apply and autosave
   immediately. Change sliders/toggles by click, drag or the mouse wheel; `Esc` or the
   `Back` button returns to the menu
