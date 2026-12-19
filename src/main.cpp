@@ -1172,28 +1172,14 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Skins) {
                     screen_state.skins_bar_drag = false;
-                    if (screen_state.skins_drag && (event.motion.state & SDL_BUTTON_LMASK)) {
-                        const int dy = event.motion.y - screen_state.skins_drag_start_y;
-                        if (std::abs(dy) > ui.px(8)) screen_state.skins_drag_moved = true;
-                        // Следует за пальцем/мышью: смещение в пикселях -> смещение фокуса.
-                        const float step_px = static_cast<float>(std::max(1, ui.px(140)));
-                        float target = screen_state.skins_drag_start_focus -
-                                       static_cast<float>(dy) / step_px;
-                        // Лёгкое сопротивление на краях, чтобы не упираться в стену.
-                        const float max_index = static_cast<float>(SKIN_COUNT - 1);
-                        if (target < 0.0f) target *= 0.35f;
-                        if (target > max_index) target = max_index + (target - max_index) * 0.35f;
-                        screen_state.skins_anim_index = std::clamp(target, -0.25f, max_index + 0.25f);
-                        screen_state.skins_anim_valid = true;
-                    } else {
-                        screen_state.skins_drag = false;
-                    }
+                    screen_state.skins_drag = false;
+                    screen_state.skins_drag_moved = false;
                     const int new_skin_hover = skins_at(screen_state, &pt);
                     const bool on_selected =
                         new_skin_hover >= 0 && new_skin_hover < SKIN_COUNT &&
                         new_skin_hover == current_skin_index();
                     if (new_skin_hover >= 0 && new_skin_hover != screen_state.skins_hover &&
-                        !on_selected && !screen_state.skins_drag) {
+                        !on_selected) {
                         audio.play(SoundId::Hover);
                     }
                     screen_state.skins_hover = new_skin_hover;
@@ -1339,17 +1325,7 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Skins) {
                     const int item = skins_at(screen_state, &pt);
-                    if (item >= 0 && item < SKIN_COUNT) {
-                        // Ждём mouseup: это может быть тап или свайп/drag.
-                        screen_state.skins_drag = true;
-                        screen_state.skins_drag_moved = false;
-                        screen_state.skins_drag_start_y = event.button.y;
-                        screen_state.skins_drag_start_index = std::clamp(
-                            static_cast<int>(std::lround(screen_state.skins_anim_index)), 0, SKIN_COUNT - 1);
-                        screen_state.skins_drag_start_focus = screen_state.skins_anim_index;
-                        screen_state.skins_press_index = item;
-                        play_ui_click();
-                    } else if (item == SKINS_ITEM_UP) {
+                    if (item == SKINS_ITEM_UP) {
                         apply_skin_index(current_skin_index() - 1);
                         play_ui_click();
                     } else if (item == SKINS_ITEM_DOWN) {
@@ -1604,20 +1580,8 @@ int run(int argc, char* argv[]) {
                     const bool was_drag = screen_state.settings_drag >= 0 ||
                                           screen_state.settings_bar_drag ||
                                           screen_state.settings_data_scroll_drag ||
-                                          screen_state.skins_bar_drag ||
-                                          (screen_state.skins_drag && screen_state.skins_drag_moved);
-                    const bool had_press = screen_state.ui_mouse_captured || was_drag || screen_state.skins_drag;
-                    if (screen_state.skins_drag) {
-                        if (!screen_state.skins_drag_moved &&
-                            screen_state.skins_press_index >= 0 && screen_state.skins_press_index < SKIN_COUNT) {
-                            apply_skin_index(screen_state.skins_press_index);
-                        } else if (screen_state.skins_drag_moved) {
-                            const int nearest = std::clamp(
-                                static_cast<int>(std::lround(screen_state.skins_anim_index)),
-                                0, SKIN_COUNT - 1);
-                            apply_skin_index(nearest);
-                        }
-                    }
+                                          screen_state.skins_bar_drag;
+                    const bool had_press = screen_state.ui_mouse_captured || was_drag;
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
                     screen_state.settings_data_scroll_drag = false;
