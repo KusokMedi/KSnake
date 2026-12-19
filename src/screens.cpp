@@ -1300,7 +1300,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 }
 
 // Маленькое живое поле для карточки скина: тот же шахматный фон, градиент
-// змейки и цвет еды, что и в игре. Движение и градиент сглажены, как в игре.
+// змейки и цвет еды, что и в игре. Градиент тела рисуется плавно (не ступенями).
 void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32 now) {
     if (area.w < 8 || area.h < 6) return;
     const int cols = 10;
@@ -1320,61 +1320,60 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
         }
     }
 
-    // Еда и змейка на фиксированном маршруте.
+    // Еда.
     ui.fill_rect(ox + 8 * cell, oy + 1 * cell, cell, cell, skin.food.r, skin.food.g,
                  skin.food.b);
-    static const int path[][2] = {
-        {1, 2}, {2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {8, 2},
-        {8, 3}, {7, 3}, {6, 3}, {5, 3}, {4, 3}, {3, 3}, {2, 3}, {1, 3},
-    };
-    constexpr int path_len = static_cast<int>(sizeof(path) / sizeof(path[0]));
-    constexpr int body_len = 7;
-    constexpr Uint32 step_ms = 220;
-    const int step = static_cast<int>((now / step_ms) % static_cast<Uint32>(path_len));
-    const float t_move = static_cast<float>(now % step_ms) / static_cast<float>(step_ms);
+
+    // Змейка ползёт по одной линии вправо-влево, чтобы градиент был непрерывным.
+    constexpr int body_cells = 7;
+    const int travel = cols - 2 - body_cells; // свободный ход по горизонтали
+    const int period = travel > 0 ? travel * 2 : 1;
+    constexpr Uint32 step_ms = 180;
+    const Uint32 tick = now / step_ms;
+    const int phase = static_cast<int>(tick % static_cast<Uint32>(period));
+    const bool moving_right = phase < travel;
+    const int offset = moving_right ? phase : (travel * 2 - phase);
+    const float move_t = static_cast<float>(now % step_ms) / static_cast<float>(step_ms);
+    const float head_col = 1.0f + static_cast<float>(offset) +
+                           (travel > 0 ? (moving_right ? move_t : -move_t) : 0.0f) +
+                           static_cast<float>(body_cells - 1);
+    const int row = 3;
+    const float y = static_cast<float>(oy + row * cell);
+    const float h = static_cast<float>(cell);
+
+    // Плавный градиент: тело режется на тонкие вертикальные срезы.
+    const float total_w = static_cast<float>(body_cells * cell);
+    const int slices = std::max(14, body_cells * 4);
+    for (int i = 0; i < slices; ++i) {
+        const float t0 = static_cast<float>(i) / static_cast<float>(slices);
+        const float t1 = static_cast<float>(i + 1) / static_cast<float>(slices);
+        // t0/t1: 0 = хвост, 1 = голова (вдоль тела).
+        const SkinColor c0 = skin_snake_color(skin, t0);
+        const SkinColor c1 = skin_snake_color(skin, t1);
+        const float x0 = static_cast<float>(ox) + (head_col - static_cast<float>(body_cells - 1)) * cell + t0 * total_w;
+        const float x1 = static_cast<float>(ox) + (head_col - static_cast<float>(body_cells - 1)) * cell + t1 * total_w;
+        const QuadVertex q[4] = {
+            {x0, y, {c0.r, c0.g, c0.b}},
+            {x1, y, {c1.r, c1.g, c1.b}},
+            {x1, y + h, {c1.r, c1.g, c1.b}},
+            {x0, y + h, {c0.r, c0.g, c0.b}},
+        };
+        ui.fill_quad(q);
+    }
+
+    // Голова (поверх градиента) для аккуратного края и глаз.
+    const int head_x = ox + static_cast<int>(std::lround(head_col * cell));
+    const int head_y = oy + row * cell;
+    // Подрезаем край головы, чтобы не было "ступеньки" от округления.
+    ui.fill_rect(head_x, head_y, cell, cell, skin.snake_head.r, skin.snake_head.g,
+                 skin.snake_head.b);
     const int eye = std::max(1, cell / 7);
-
-    auto cell_at = [&](int k) -> std::pair<int, int> {
-        const int idx = (step - k + path_len * 4) % path_len;
-        return {path[idx][0], path[idx][1]};
-    };
-
-    // Рисуем от хвоста к голове. Голова и хвост плавно скользят между клетками.
-    for (int k = body_len - 1; k >= 0; --k) {
-        auto cur = cell_at(k);
-        auto prev = cell_at(k + 1);
-        float fx = static_cast<float>(prev.first) +
-                   (static_cast<float>(cur.first) - static_cast<float>(prev.first)) * t_move;
-        float fy = static_cast<float>(prev.second) +
-                   (static_cast<float>(cur.second) - static_cast<float>(prev.second)) * t_move;
-        // Средние сегменты остаются в клетках, как в игре.
-        if (k > 0 && k < body_len - 1) {
-            fx = static_cast<float>(cur.first);
-            fy = static_cast<float>(cur.second);
-        }
-        const float t = static_cast<float>(k) / static_cast<float>(body_len - 1);
-        const SkinColor c = skin_snake_color(skin, t);
-        const int px = ox + static_cast<int>(std::lround(fx * cell));
-        const int py = oy + static_cast<int>(std::lround(fy * cell));
-        ui.fill_rect(px, py, cell, cell, c.r, c.g, c.b);
-
-        if (k == 0) {
-            const int dx = cur.first - prev.first;
-            const int dy = cur.second - prev.second;
-            if (dx > 0) {
-                ui.fill_rect(px + cell - eye * 2, py + eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(px + cell - eye * 2, py + cell - eye * 3, eye, eye, 20, 20, 20);
-            } else if (dx < 0) {
-                ui.fill_rect(px + eye, py + eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(px + eye, py + cell - eye * 3, eye, eye, 20, 20, 20);
-            } else if (dy > 0) {
-                ui.fill_rect(px + eye * 2, py + cell - eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(px + cell - eye * 3, py + cell - eye * 2, eye, eye, 20, 20, 20);
-            } else {
-                ui.fill_rect(px + eye * 2, py + eye, eye, eye, 20, 20, 20);
-                ui.fill_rect(px + cell - eye * 3, py + eye, eye, eye, 20, 20, 20);
-            }
-        }
+    if (moving_right) {
+        ui.fill_rect(head_x + cell - eye * 2, head_y + eye * 2, eye, eye, 20, 20, 20);
+        ui.fill_rect(head_x + cell - eye * 2, head_y + cell - eye * 3, eye, eye, 20, 20, 20);
+    } else {
+        ui.fill_rect(head_x + eye, head_y + eye * 2, eye, eye, 20, 20, 20);
+        ui.fill_rect(head_x + eye, head_y + cell - eye * 3, eye, eye, 20, 20, 20);
     }
 }
 
@@ -1430,23 +1429,25 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     if (selected < 0) selected = 0;
     if (selected >= SKIN_COUNT) selected = SKIN_COUNT - 1;
 
-    // Плавная анимация фокуса списка при смене скина.
+    // Плавная анимация фокуса списка при смене скина (easing).
     if (!st.skins_anim_valid) {
         st.skins_anim_index = static_cast<float>(selected);
         st.skins_anim_valid = true;
         st.skins_anim_last_ms = f.now;
     }
     Uint32 dt_ms = f.now - st.skins_anim_last_ms;
-    if (dt_ms > 50) dt_ms = 50;
+    if (dt_ms > 80) dt_ms = 80;
     st.skins_anim_last_ms = f.now;
     {
         const float target = static_cast<float>(selected);
         const float diff = target - st.skins_anim_index;
-        const float step = 10.0f * (static_cast<float>(dt_ms) / 1000.0f);
-        if (std::fabs(diff) <= step || step <= 0.0f) {
+        const float dt = static_cast<float>(dt_ms) / 1000.0f;
+        // Экспоненциальное сглаживание (ease-out): быстро стартует, мягко останавливается.
+        const float k = 1.0f - std::exp(-12.0f * dt);
+        if (std::fabs(diff) < 0.01f) {
             st.skins_anim_index = target;
         } else {
-            st.skins_anim_index += (diff > 0.0f ? step : -step);
+            st.skins_anim_index += diff * k;
         }
     }
     const float focus = st.skins_anim_index;
