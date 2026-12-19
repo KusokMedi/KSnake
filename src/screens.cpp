@@ -1037,10 +1037,19 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         const int back_y_pos = panel_top + ph - pad - back_h;
         const int content_top = y;
-        const int content_bottom = back_y_pos - ui.px(10);
-        const int slot_h = row_h + row_gap;
+        const int content_bottom_limit = back_y_pos - ui.px(10);
         const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
-        const int visible_slots = std::max(1, (content_bottom - content_top + row_gap) / std::max(1, slot_h));
+        const int min_slot_h = ui.px(34) + row_gap;
+        int visible_slots = std::max(1, (content_bottom_limit - content_top + row_gap) / std::max(1, min_slot_h));
+        visible_slots = std::min(visible_slots, total_slots);
+        const int avail_h = content_bottom_limit - content_top;
+        // Распределяем высоту так, чтобы не было пустоты внизу.
+        row_h = (visible_slots > 0)
+                    ? (avail_h - (visible_slots - 1) * row_gap) / visible_slots
+                    : row_h;
+        row_h = std::max(ui.px(28), row_h);
+        const int slot_h = row_h + row_gap;
+        const int content_bottom = content_top + visible_slots * slot_h - row_gap;
         const int max_scroll = std::max(0, total_slots - visible_slots);
         if (st.settings_scroll > max_scroll) st.settings_scroll = max_scroll;
         if (st.settings_scroll < 0) st.settings_scroll = 0;
