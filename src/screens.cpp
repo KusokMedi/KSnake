@@ -1456,7 +1456,8 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     st.skins_anim_last_ms = f.now;
     if (st.skins_drag) {
         // Во время drag фокус следует за пальцем/мышью (без автодоводки к selected).
-        st.skins_anim_index = std::clamp(st.skins_anim_index, 0.0f, static_cast<float>(SKIN_COUNT - 1));
+        st.skins_anim_index =
+            std::clamp(st.skins_anim_index, -0.25f, static_cast<float>(SKIN_COUNT - 1) + 0.25f);
     } else {
         const float target = static_cast<float>(selected);
         const float diff = target - st.skins_anim_index;
