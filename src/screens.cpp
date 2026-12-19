@@ -1534,11 +1534,17 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const bool is_selected = (i == selected);
         const bool hovered = (st.skins_hover == i) && !is_selected;
         if (is_selected) {
-            ui.fill_rect(card_x, full.y, card_w, card_h, 24, 34, 30);
+            const uint8_t bg_r = static_cast<uint8_t>(12 + skin.snake_head.r * 0.16f);
+            const uint8_t bg_g = static_cast<uint8_t>(12 + skin.snake_head.g * 0.16f);
+            const uint8_t bg_b = static_cast<uint8_t>(12 + skin.snake_head.b * 0.16f);
+            const uint8_t in_r = static_cast<uint8_t>(20 + skin.snake_head.r * 0.28f);
+            const uint8_t in_g = static_cast<uint8_t>(20 + skin.snake_head.g * 0.28f);
+            const uint8_t in_b = static_cast<uint8_t>(20 + skin.snake_head.b * 0.28f);
+            ui.fill_rect(card_x, full.y, card_w, card_h, bg_r, bg_g, bg_b);
             ui.stroke_rect(card_x, full.y, card_w, card_h, skin.snake_head.r,
                            skin.snake_head.g, skin.snake_head.b);
             if (card_w > 4 && card_h > 4) {
-                ui.stroke_rect(card_x + 1, full.y + 1, card_w - 2, card_h - 2, 58, 82, 66);
+                ui.stroke_rect(card_x + 1, full.y + 1, card_w - 2, card_h - 2, in_r, in_g, in_b);
             }
         } else if (hovered) {
             ui.fill_rect(card_x, full.y, card_w, card_h, 46, 46, 46);
