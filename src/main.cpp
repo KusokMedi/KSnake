@@ -658,6 +658,61 @@ int run(int argc, char* argv[]) {
         screen_state.settings_export_export_rect = {0, 0, 0, 0};
         SDL_StopTextInput();
     };
+    auto close_import_popup = [&]() {
+        screen_state.settings_import_popup = false;
+        screen_state.settings_import_hover = -1;
+        screen_state.settings_import_error.clear();
+        screen_state.settings_import_cancel_rect = {0, 0, 0, 0};
+        screen_state.settings_import_import_rect = {0, 0, 0, 0};
+        SDL_StopTextInput();
+    };
+    auto close_info_popup = [&]() {
+        screen_state.settings_info_popup = false;
+        screen_state.settings_info_title.clear();
+        screen_state.settings_info_message.clear();
+        screen_state.settings_info_is_error = false;
+        screen_state.settings_info_ok_rect = {0, 0, 0, 0};
+        screen_state.settings_info_hover = -1;
+    };
+    auto show_info_popup = [&](const std::string& title, const std::string& message, bool is_error) {
+        close_export_popup();
+        close_import_popup();
+        screen_state.settings_info_popup = true;
+        screen_state.settings_info_title = title;
+        screen_state.settings_info_message = message;
+        screen_state.settings_info_is_error = is_error;
+        screen_state.settings_info_hover = -1;
+        screen_state.settings_info_ok_rect = {0, 0, 0, 0};
+    };
+    auto open_import_popup = [&](const std::string& initial_path) {
+        stop_fps_input(true);
+        screen_state.settings_confirm_action = 0;
+        close_export_popup();
+        close_info_popup();
+        screen_state.settings_import_popup = true;
+        screen_state.settings_import_path = initial_path;
+        screen_state.settings_import_error.clear();
+        screen_state.settings_import_hover = -1;
+        SDL_StartTextInput();
+    };
+    auto make_default_export_path = [&]() -> std::string {
+        std::string dir = pref_dir;
+        if (!last_export_path.empty()) {
+            const size_t slash = last_export_path.find_last_of("/\\");
+            if (slash != std::string::npos) dir = last_export_path.substr(0, slash + 1);
+        }
+        std::time_t t = std::time(nullptr);
+        std::tm tm{};
+#ifdef _WIN32
+        localtime_s(&tm, &t);
+#else
+        localtime_r(&t, &tm);
+#endif
+        char buf[64];
+        std::strftime(buf, sizeof(buf), "KSnake-data-%Y-%m-%d_%H-%M-%S.json", &tm);
+        if (!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
+        return dir + buf;
+    };
     auto export_to_path = [&](const std::string& path) -> bool {
         if (path.empty()) {
             screen_state.settings_export_error = "Path cannot be empty";
@@ -665,23 +720,23 @@ int run(int argc, char* argv[]) {
         }
         if (export_game_data(path, settings, best_score)) {
             last_export_path = path;
-            screen_state.settings_data_status = "Exported: " + path;
-            screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
             screen_state.settings_export_error.clear();
             log_event("DATA exported to %s", path.c_str());
+            show_info_popup("Export successful", "Saved to:\n" + path, false);
             return true;
         }
-        screen_state.settings_data_status = "Export failed: " + path;
-        screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
         screen_state.settings_export_error = "Could not write file";
         log_event("DATA export failed path=%s", path.c_str());
+        show_info_popup("Export failed", "Could not write file:\n" + path, true);
         return false;
     };
     auto open_export_popup = [&]() {
         stop_fps_input(true);
         screen_state.settings_confirm_action = 0;
+        close_import_popup();
+        close_info_popup();
         screen_state.settings_export_popup = true;
-        screen_state.settings_export_path = last_export_path;
+        screen_state.settings_export_path = make_default_export_path();
         screen_state.settings_export_error.clear();
         screen_state.settings_export_hover = -1;
         SDL_StartTextInput();
@@ -1083,9 +1138,29 @@ int run(int argc, char* argv[]) {
                 }
                 screen_state.overlay_hover = new_overlay;
                 if (screen_state.screen == Screen::Settings) {
-                    if (screen_state.settings_export_popup) {
+                    if (screen_state.settings_info_popup) {
                         screen_state.settings_hover = -1;
                         screen_state.settings_data_hover = -1;
+                        screen_state.settings_export_hover = -1;
+                        screen_state.settings_import_hover = -1;
+                        SDL_Point spt{event.motion.x, event.motion.y};
+                        const int new_hover = SDL_PointInRect(&spt, &screen_state.settings_info_ok_rect) ? 0 : -1;
+                        if (new_hover >= 0 && new_hover != screen_state.settings_info_hover) audio.play(SoundId::Hover);
+                        screen_state.settings_info_hover = new_hover;
+                    } else if (screen_state.settings_import_popup) {
+                        screen_state.settings_hover = -1;
+                        screen_state.settings_data_hover = -1;
+                        screen_state.settings_export_hover = -1;
+                        SDL_Point spt{event.motion.x, event.motion.y};
+                        int new_hover = -1;
+                        if (SDL_PointInRect(&spt, &screen_state.settings_import_cancel_rect)) new_hover = 0;
+                        else if (SDL_PointInRect(&spt, &screen_state.settings_import_import_rect)) new_hover = 1;
+                        if (new_hover >= 0 && new_hover != screen_state.settings_import_hover) audio.play(SoundId::Hover);
+                        screen_state.settings_import_hover = new_hover;
+                    } else if (screen_state.settings_export_popup) {
+                        screen_state.settings_hover = -1;
+                        screen_state.settings_data_hover = -1;
+                        screen_state.settings_import_hover = -1;
                         SDL_Point spt{event.motion.x, event.motion.y};
                         int new_export_hover = -1;
                         if (SDL_PointInRect(&spt, &screen_state.settings_export_cancel_rect)) {
@@ -1109,11 +1184,7 @@ int run(int argc, char* argv[]) {
                             if (event.motion.state & SDL_BUTTON_LMASK) {
                                 const SDL_Rect& track = screen_state.settings_data_scroll_track;
                                 const int max_scroll = screen_state.settings_data_scroll_max;
-                                const int total = screen_state.settings_data_total_lines;
-                                const int visible = std::max(1, screen_state.settings_data_visible_lines);
-                                const int thumb_h = (total > 0)
-                                    ? std::max(ui.px(18), track.h * visible / std::max(1, total))
-                                    : track.h;
+                                const int thumb_h = screen_state.settings_data_scroll_thumb.h;
                                 const int travel = std::max(1, track.h - thumb_h);
                                 int thumb_y = event.motion.y - screen_state.settings_data_drag_grab_dy;
                                 const int min_y = track.y;
@@ -1243,7 +1314,14 @@ int run(int argc, char* argv[]) {
                                                      (screen_state.skins_bar_track.w > 0 &&
                                                       SDL_PointInRect(&pt, &screen_state.skins_bar_track));
                 } else if (screen_state.screen == Screen::Settings) {
-                    if (screen_state.settings_export_popup) {
+                    if (screen_state.settings_info_popup) {
+                        screen_state.ui_mouse_captured =
+                            SDL_PointInRect(&pt, &screen_state.settings_info_ok_rect);
+                    } else if (screen_state.settings_import_popup) {
+                        screen_state.ui_mouse_captured =
+                            SDL_PointInRect(&pt, &screen_state.settings_import_cancel_rect) ||
+                            SDL_PointInRect(&pt, &screen_state.settings_import_import_rect);
+                    } else if (screen_state.settings_export_popup) {
                         screen_state.ui_mouse_captured =
                             SDL_PointInRect(&pt, &screen_state.settings_export_cancel_rect) ||
                             SDL_PointInRect(&pt, &screen_state.settings_export_export_rect);
@@ -1265,6 +1343,28 @@ int run(int argc, char* argv[]) {
                         hint_at(screen_state, &pt, screen_state.screen) >= 0;
                 } else if (screen_state.screen == Screen::ExitPrompt) {
                     screen_state.ui_mouse_captured = hint_at(screen_state, &pt, screen_state.screen) >= 0;
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_info_popup) {
+                    if (SDL_PointInRect(&pt, &screen_state.settings_info_ok_rect)) {
+                        close_info_popup();
+                        play_ui_click();
+                    }
+                    continue;
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_import_popup) {
+                    if (SDL_PointInRect(&pt, &screen_state.settings_import_cancel_rect)) {
+                        close_import_popup();
+                        play_ui_click();
+                    } else if (SDL_PointInRect(&pt, &screen_state.settings_import_import_rect)) {
+                        play_ui_click();
+                        if (screen_state.settings_import_path.empty()) {
+                            screen_state.settings_import_error = "Path cannot be empty";
+                        } else {
+                            screen_state.settings_confirm_action = 4;
+                            close_import_popup();
+                        }
+                    }
+                    continue;
                 }
                 if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
                     if (SDL_PointInRect(&pt, &screen_state.settings_export_cancel_rect)) {
@@ -1447,7 +1547,7 @@ int run(int argc, char* argv[]) {
                         play_ui_click();
                         const SaveDialogResult dlg = show_save_file_dialog(
                             "Export KSnake data",
-                            last_export_path.empty() ? export_path : last_export_path,
+                            make_default_export_path(),
                             "JSON files", "*.json");
                         if (dlg.status == SaveDialogStatus::Chosen) {
                             log_event("DATA export dialog path=%s", dlg.path.c_str());
@@ -1460,8 +1560,22 @@ int run(int argc, char* argv[]) {
                         }
                     } else if (item == SETTING_DATA_IMPORT) {
                         stop_fps_input(true);
-                        screen_state.settings_confirm_action = 4;
+                        screen_state.settings_confirm_action = 0;
                         play_ui_click();
+                        const SaveDialogResult dlg = show_open_file_dialog(
+                            "Import KSnake data",
+                            last_export_path.empty() ? export_path : last_export_path,
+                            "JSON files", "*.json");
+                        if (dlg.status == SaveDialogStatus::Chosen) {
+                            screen_state.settings_import_path = dlg.path;
+                            screen_state.settings_confirm_action = 4;
+                            log_event("DATA import dialog path=%s", dlg.path.c_str());
+                        } else if (dlg.status == SaveDialogStatus::Unavailable) {
+                            log_event("DATA import dialog unavailable, using path input");
+                            open_import_popup(last_export_path.empty() ? export_path : last_export_path);
+                        } else {
+                            log_event("DATA import dialog cancelled");
+                        }
                     } else if (item == SETTING_DATA_DELETE_SCORES) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 1;
@@ -1518,9 +1632,12 @@ int run(int argc, char* argv[]) {
                             log_event("DATA deleted all -> defaults");
                             screen_to_menu();
                         } else if (action == 4) {
+                            const std::string import_path = screen_state.settings_import_path.empty()
+                                                                ? export_path
+                                                                : screen_state.settings_import_path;
                             Settings imported_settings = default_settings();
                             int imported_score = 0;
-                            if (import_game_data(export_path, legacy_export_path, imported_settings, imported_score)) {
+                            if (import_game_data(import_path, legacy_export_path, imported_settings, imported_score)) {
                                 settings = imported_settings;
                                 save_settings(settings_path, settings);
                                 remove_file(legacy_settings_path);
@@ -1538,14 +1655,12 @@ int run(int argc, char* argv[]) {
                                 }
                                 best_score = imported_score > 0 ? imported_score : 0;
                                 pending_best = 0;
-                                screen_state.settings_data_status = "Imported: " + export_path;
-                                screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
-                                log_event("DATA imported from %s", export_path.c_str());
-                                screen_to_menu();
+                                last_export_path = import_path;
+                                log_event("DATA imported from %s", import_path.c_str());
+                                show_info_popup("Import successful", "Imported from:\n" + import_path, false);
                             } else {
-                                screen_state.settings_data_status = "Import failed: " + export_path;
-                                screen_state.settings_data_status_until = SDL_GetTicks() + 3500;
-                                log_event("DATA import failed path=%s", export_path.c_str());
+                                log_event("DATA import failed path=%s", import_path.c_str());
+                                show_info_popup("Import failed", "Could not read or parse file:\n" + import_path, true);
                             }
                         }
                     } else if (item >= 0 && item < SETTING_COUNT) {
@@ -1603,6 +1718,11 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_export_error.clear();
                     }
                 } else if (screen_state.screen == Screen::Settings &&
+                    screen_state.settings_import_popup) {
+                    if (append_path_text(screen_state.settings_import_path, event.text.text)) {
+                        screen_state.settings_import_error.clear();
+                    }
+                } else if (screen_state.screen == Screen::Settings &&
                     screen_state.settings_fps_input_active) {
                     for (const char* p = event.text.text; *p; ++p) {
                         if (*p < '0' || *p > '9') continue;
@@ -1637,8 +1757,8 @@ int run(int argc, char* argv[]) {
                     }
                 }
             } else if (event.type == SDL_MOUSEWHEEL) {
-                if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
-                    // Модальное окно ввода пути не прокручивает содержимое под ним.
+                if (screen_state.screen == Screen::Settings && (screen_state.settings_export_popup || screen_state.settings_import_popup || screen_state.settings_info_popup)) {
+                    // Модальное окно не прокручивает содержимое под ним.
                 } else if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup && event.wheel.y != 0) {
                     const int dir = event.wheel.y > 0 ? -1 : 1;
                     screen_state.settings_data_scroll =
@@ -1709,6 +1829,39 @@ int run(int argc, char* argv[]) {
                     } else {
                         continue;
                     }
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_info_popup) {
+                    if (sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER || sc == SDL_SCANCODE_SPACE) {
+                        close_info_popup();
+                        play_ui_click();
+                    }
+                    continue;
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_import_popup) {
+                    if (sc == SDL_SCANCODE_ESCAPE) {
+                        close_import_popup();
+                        play_ui_click();
+                    } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                        if (screen_state.settings_import_path.empty()) {
+                            screen_state.settings_import_error = "Path cannot be empty";
+                        } else {
+                            screen_state.settings_confirm_action = 4;
+                            close_import_popup();
+                            play_ui_click();
+                        }
+                    } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
+                        utf8_pop_back(screen_state.settings_import_path);
+                        screen_state.settings_import_error.clear();
+                    } else if ((event.key.keysym.mod & KMOD_CTRL) && sc == SDL_SCANCODE_V) {
+                        char* clip = SDL_GetClipboardText();
+                        bool changed = false;
+                        if (clip) {
+                            changed = append_path_text(screen_state.settings_import_path, clip);
+                            SDL_free(clip);
+                        }
+                        if (changed) screen_state.settings_import_error.clear();
+                    }
+                    continue;
                 }
                 if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
                     if (sc == SDL_SCANCODE_ESCAPE) {

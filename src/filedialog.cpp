@@ -164,4 +164,108 @@ SaveDialogResult show_save_file_dialog(const std::string& title,
 #endif
 }
 
+SaveDialogResult show_open_file_dialog(const std::string& title,
+                                       const std::string& initial_path,
+                                       const std::string& filter_name,
+                                       const std::string& filter_pattern) {
+    SaveDialogResult result;
+#ifdef _WIN32
+    const std::string initial_b64 = base64_encode(initial_path);
+    std::string script;
+    script += "Add-Type -AssemblyName System.Windows.Forms;";
+    script += "$d = New-Object System.Windows.Forms.OpenFileDialog;";
+    script += "$d.Title = '" + ps_quote(title) + "';";
+    script += "$d.Filter = '" +
+              ps_quote(filter_name + " (" + filter_pattern + ")|" + filter_pattern +
+                       "|All files (*.*)|*.*") +
+              "';";
+    script += "$d.DefaultExt = 'json';";
+    script += "$d.AddExtension = $true;";
+    script += "$d.CheckFileExists = $true;";
+    script += "$d.FileName = [System.Text.Encoding]::UTF8.GetString("
+              "[System.Convert]::FromBase64String('" +
+              initial_b64 + "'));";
+    script += "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {";
+    script += "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding -ArgumentList $false;";
+    script += "[Console]::Out.Write($d.FileName);";
+    script += "}";
+
+    std::string out;
+    int rc = -1;
+    const bool started = run_process_capture(
+        {"powershell", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass",
+         "-Command", script},
+        out, &rc);
+    if (!started || rc != 0) {
+        result.status = SaveDialogStatus::Unavailable;
+        return result;
+    }
+    out = strip_line_endings(out);
+    if (out.empty()) {
+        result.status = SaveDialogStatus::Cancelled;
+        return result;
+    }
+    result.status = SaveDialogStatus::Chosen;
+    result.path = out;
+    return result;
+#else
+    const char* display = std::getenv("DISPLAY");
+    const char* wayland = std::getenv("WAYLAND_DISPLAY");
+    if ((!display || !*display) && (!wayland || !*wayland)) {
+        result.status = SaveDialogStatus::Unavailable;
+        return result;
+    }
+    {
+        std::string out;
+        int rc = -1;
+        const bool started = run_process_capture(
+            {"zenity", "--file-selection", "--title", title,
+             "--file-filter", filter_name + " | " + filter_pattern, "--filename", initial_path},
+            out, &rc);
+        if (started && rc == 0) {
+            out = strip_line_endings(out);
+            if (out.empty()) {
+                result.status = SaveDialogStatus::Cancelled;
+            } else {
+                result.status = SaveDialogStatus::Chosen;
+                result.path = out;
+            }
+            return result;
+        }
+        if (started && rc == 1) {
+            result.status = SaveDialogStatus::Cancelled;
+            return result;
+        }
+        if (started && rc != 127) {
+            result.status = SaveDialogStatus::Unavailable;
+            return result;
+        }
+    }
+    {
+        std::string out;
+        int rc = -1;
+        const bool started = run_process_capture(
+            {"kdialog", "--title", title, "--getopenfilename", initial_path,
+             filter_name + " (" + filter_pattern + ")"},
+            out, &rc);
+        if (started && rc == 0) {
+            out = strip_line_endings(out);
+            if (out.empty()) {
+                result.status = SaveDialogStatus::Cancelled;
+            } else {
+                result.status = SaveDialogStatus::Chosen;
+                result.path = out;
+            }
+            return result;
+        }
+        if (started && rc == 1) {
+            result.status = SaveDialogStatus::Cancelled;
+            return result;
+        }
+    }
+    result.status = SaveDialogStatus::Unavailable;
+    return result;
+#endif
+}
+
 }  // namespace ks

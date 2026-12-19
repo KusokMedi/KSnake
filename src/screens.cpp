@@ -576,6 +576,188 @@ void draw_updates(Ui& ui, ScreenState& st, const UpdateChecker& updates,
 
 void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const Settings& s = f.settings ? *f.settings : default_settings();
+    if (st.settings_info_popup) {
+        ui.draw_dim(160);
+        const int cx = ui.lay_w() / 2;
+        const int cy = ui.lay_h() / 2;
+        const int win_w = ui.lay_w();
+        const int win_h = ui.lay_h();
+        const char* title = st.settings_info_title.empty() ? "Info" : st.settings_info_title.c_str();
+        int title_w = 0, title_h = 0;
+        text_size(ui.gameover(), title, title_w, title_h);
+        int line_h = 0, line_w = 0;
+        text_size(ui.small(), "Ag", line_w, line_h);
+        const int pad = ui.px(22);
+        const int gap = ui.px(14);
+        const int btn_h = ui.px(46);
+        const int pw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
+        const int row_w = pw - 2 * pad;
+        // Разбиваем сообщение на строки по \n.
+        std::vector<std::string> lines;
+        {
+            std::string msg = st.settings_info_message;
+            size_t start = 0;
+            while (start <= msg.size()) {
+                size_t nl = msg.find('\n', start);
+                if (nl == std::string::npos) {
+                    lines.push_back(msg.substr(start));
+                    break;
+                }
+                lines.push_back(msg.substr(start, nl - start));
+                start = nl + 1;
+            }
+            if (lines.empty()) lines.push_back("");
+        }
+        const int msg_h = static_cast<int>(lines.size()) * (line_h + ui.px(4));
+        const int ph = std::max(1, std::min(pad + title_h + gap + msg_h + gap + btn_h + pad,
+                                            win_h - ui.px(16)));
+        const int panel_x = cx - pw / 2;
+        const int panel_y = cy - ph / 2;
+        ui.fill_rect(panel_x, panel_y, pw, ph, 26, 26, 26);
+        ui.stroke_rect(panel_x, panel_y, pw, ph, 70, 70, 70);
+        int y = panel_y + pad;
+        const uint8_t tr = st.settings_info_is_error ? 255 : 170;
+        const uint8_t tg = st.settings_info_is_error ? 120 : 235;
+        const uint8_t tb = st.settings_info_is_error ? 120 : 170;
+        ui.render_text(ui.gameover(), title, cx, y + title_h / 2, tr, tg, tb);
+        y += title_h + gap;
+        for (const std::string& line : lines) {
+            ui.render_text(ui.small(), line.c_str(), cx, y + line_h / 2, 220, 220, 220);
+            y += line_h + ui.px(4);
+        }
+        const int by = panel_y + ph - pad - btn_h;
+        st.settings_info_ok_rect = {cx - ui.px(90), by, ui.px(180), btn_h};
+        const bool hover = st.settings_info_hover == 0;
+        ui.fill_rect(st.settings_info_ok_rect.x, st.settings_info_ok_rect.y,
+                     st.settings_info_ok_rect.w, st.settings_info_ok_rect.h,
+                     hover ? 56 : 20, hover ? 110 : 40, hover ? 62 : 24);
+        if (hover) ui.stroke_rect(st.settings_info_ok_rect.x, st.settings_info_ok_rect.y,
+                                  st.settings_info_ok_rect.w, st.settings_info_ok_rect.h,
+                                  150, 255, 175);
+        ui.render_text(ui.button(), "OK", st.settings_info_ok_rect.x + st.settings_info_ok_rect.w / 2,
+                       st.settings_info_ok_rect.y + st.settings_info_ok_rect.h / 2,
+                       hover ? 150 : 46, hover ? 255 : 204, hover ? 175 : 113);
+        (void)title_w; (void)row_w;
+        return;
+    }
+    if (st.settings_import_popup) {
+        ui.draw_dim(160);
+        const int cx = ui.lay_w() / 2;
+        const int cy = ui.lay_h() / 2;
+        const int win_w = ui.lay_w();
+        const int win_h = ui.lay_h();
+
+        int title_w = 0, title_h = 0;
+        text_size(ui.gameover(), "Import data", title_w, title_h);
+        int label_w = 0, label_h = 0;
+        text_size(ui.small(), "File path", label_w, label_h);
+        int hint_h = 0, hint_w = 0;
+        text_size(ui.small(), "Ag", hint_w, hint_h);
+        const int pad = ui.px(22);
+        const int gap = ui.px(14);
+        const int input_h = ui.px(44);
+        const int btn_h = ui.px(46);
+        const int pw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
+        const int ph = std::max(
+            1, std::min(pad + title_h + gap + label_h + ui.px(6) + input_h + gap + hint_h +
+                            gap + btn_h + pad,
+                        win_h - ui.px(16)));
+        const int panel_x = cx - pw / 2;
+        const int panel_y = cy - ph / 2;
+        ui.fill_rect(panel_x, panel_y, pw, ph, 26, 26, 26);
+        ui.stroke_rect(panel_x, panel_y, pw, ph, 70, 70, 70);
+
+        const int row_x = panel_x + pad;
+        const int row_w = pw - 2 * pad;
+        int y = panel_y + pad;
+        ui.render_text(ui.gameover(), "Import data", cx, y + title_h / 2, 255, 255, 255);
+        y += title_h + gap;
+        ui.render_text(ui.small(), "File path", row_x + label_w / 2, y + label_h / 2, 210, 210, 210);
+        y += label_h + ui.px(6);
+
+        const SDL_Rect input{row_x, y, row_w, input_h};
+        ui.fill_rect(input.x, input.y, input.w, input.h, 18, 18, 18);
+        ui.stroke_rect(input.x, input.y, input.w, input.h, 80, 125, 95);
+        const std::string shown = st.settings_import_path + "_";
+        auto fit_tail = [&](const std::string& text, int max_w) -> std::string {
+            int w = 0, h = 0;
+            text_size(ui.small(), text.c_str(), w, h);
+            if (w <= max_w) return text;
+            const std::string dots = "...";
+            int dw = 0;
+            text_size(ui.small(), dots.c_str(), dw, h);
+            if (dw >= max_w) return dots;
+            std::vector<size_t> bounds;
+            bounds.reserve(text.size() + 1);
+            bounds.push_back(0);
+            for (size_t i = 0; i < text.size();) {
+                const unsigned char c = static_cast<unsigned char>(text[i]);
+                size_t len = 1;
+                if ((c & 0xE0) == 0xC0) len = 2;
+                else if ((c & 0xF0) == 0xE0) len = 3;
+                else if ((c & 0xF8) == 0xF0) len = 4;
+                i = std::min(text.size(), i + len);
+                bounds.push_back(i);
+            }
+            const size_t n = bounds.size() - 1;
+            size_t lo = 0, hi = n, best = 0;
+            while (lo <= hi) {
+                const size_t mid = lo + (hi - lo) / 2;
+                const std::string trial = dots + text.substr(bounds[n - mid]);
+                text_size(ui.small(), trial.c_str(), w, h);
+                if (w <= max_w) {
+                    best = mid;
+                    lo = mid + 1;
+                } else {
+                    if (mid == 0) break;
+                    hi = mid - 1;
+                }
+            }
+            return dots + text.substr(bounds[n - best]);
+        };
+        const int text_pad = ui.px(10);
+        const std::string display = fit_tail(shown, std::max(1, row_w - text_pad * 2));
+        int dw = 0, dh = 0;
+        text_size(ui.small(), display.c_str(), dw, dh);
+        ui.set_clip_rect(input.x + 1, input.y + 1, std::max(0, input.w - 2),
+                         std::max(0, input.h - 2));
+        ui.render_text(ui.small(), display.c_str(), input.x + text_pad + dw / 2,
+                       input.y + input.h / 2, 235, 235, 235);
+        ui.clear_clip_rect();
+        y += input_h + gap;
+
+        const bool has_error = !st.settings_import_error.empty();
+        const char* hint = has_error ? st.settings_import_error.c_str()
+                                     : "Enter to import, Esc to cancel";
+        ui.render_text(ui.small(), hint, cx, y + hint_h / 2, has_error ? 255 : 140,
+                       has_error ? 120 : 140, has_error ? 120 : 140);
+        y += hint_h + gap;
+
+        const int btn_w = (row_w - ui.px(10)) / 2;
+        st.settings_import_cancel_rect = {row_x, y, btn_w, btn_h};
+        st.settings_import_import_rect = {row_x + btn_w + ui.px(10), y,
+                                          row_w - btn_w - ui.px(10), btn_h};
+        auto draw_cancel = [&](bool hover) {
+            const SDL_Rect& r = st.settings_import_cancel_rect;
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 46, hover ? 40 : 22,
+                         hover ? 40 : 22);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
+            ui.render_text(ui.button(), "Cancel", r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 255 : 231, hover ? 120 : 76, hover ? 120 : 60);
+        };
+        auto draw_import = [&](bool hover) {
+            const SDL_Rect& r = st.settings_import_import_rect;
+            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 56 : 20, hover ? 110 : 40,
+                         hover ? 62 : 24);
+            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 255, 175);
+            ui.render_text(ui.button(), "Import", r.x + r.w / 2, r.y + r.h / 2,
+                           hover ? 150 : 46, hover ? 255 : 204, hover ? 175 : 113);
+        };
+        draw_cancel(st.settings_import_hover == 0);
+        draw_import(st.settings_import_hover == 1);
+        (void)title_w;
+        return;
+    }
     if (st.settings_export_popup) {
         ui.draw_dim(160);
         const int cx = ui.lay_w() / 2;
@@ -993,15 +1175,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 150, 150, 150);
             ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
                            hover ? 235 : 200, hover ? 235 : 200, hover ? 235 : 200);
-        };
-        auto draw_red = [&](int id, const char* label, int by) {
-            SDL_Rect r{row_x, by, row_w, row_h};
-            st.settings_rects[id] = clip_to_content(r);
-            const bool hover = st.settings_hover == id;
-            ui.fill_rect(r.x, r.y, r.w, r.h, hover ? 130 : 60, hover ? 40 : 24, hover ? 40 : 24);
-            if (hover) ui.stroke_rect(r.x, r.y, r.w, r.h, 255, 120, 120);
-            ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
-                           hover ? 255 : 231, hover ? 120 : 90, hover ? 120 : 90);
         };
         const bool status_active =
             !st.settings_data_status.empty() && f.now < st.settings_data_status_until;

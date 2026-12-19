@@ -128,6 +128,18 @@ struct ScreenState {
     int settings_export_hover = -1; // 0=cancel, 1=export
     SDL_Rect settings_export_cancel_rect = {0, 0, 0, 0};
     SDL_Rect settings_export_export_rect = {0, 0, 0, 0};
+    bool settings_import_popup = false;
+    std::string settings_import_path;
+    std::string settings_import_error;
+    int settings_import_hover = -1; // 0=cancel, 1=import
+    SDL_Rect settings_import_cancel_rect = {0, 0, 0, 0};
+    SDL_Rect settings_import_import_rect = {0, 0, 0, 0};
+    bool settings_info_popup = false;
+    std::string settings_info_title;
+    std::string settings_info_message;
+    bool settings_info_is_error = false;
+    SDL_Rect settings_info_ok_rect = {0, 0, 0, 0};
+    int settings_info_hover = -1;
     int settings_data_scroll = 0;
     int settings_data_scroll_max = 0;
     int settings_data_visible_lines = 1;
