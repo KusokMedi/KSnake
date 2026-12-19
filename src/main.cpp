@@ -759,6 +759,7 @@ int run(int argc, char* argv[]) {
         screen_state.update_link_hover = -1;
         screen_state.settings_hover = -1;
         screen_state.settings_drag = -1;
+        screen_state.settings_bar_drag = false;
     };
 
     auto screen_to_menu = [&]() {
@@ -768,6 +769,7 @@ int run(int argc, char* argv[]) {
         screen_state.update_link_hover = -1;
         screen_state.settings_hover = -1;
         screen_state.settings_drag = -1;
+        screen_state.settings_bar_drag = false;
         screen_state.settings_confirm_action = 0;
         screen_state.settings_data_popup = false;
         screen_state.settings_data_scroll_drag = false;
@@ -833,6 +835,7 @@ int run(int argc, char* argv[]) {
             screen_state.screen = Screen::Settings;
             screen_state.settings_hover = -1;
             screen_state.settings_drag = -1;
+            screen_state.settings_bar_drag = false;
             screen_state.settings_scroll = 0;
             screen_state.settings_panel_scroll = 0;
             screen_state.settings_confirm_action = 0;
@@ -960,6 +963,7 @@ int run(int argc, char* argv[]) {
                 } else if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST ||
                            event.window.event == SDL_WINDOWEVENT_MINIMIZED) {
                     screen_state.settings_drag = -1;
+                    screen_state.settings_bar_drag = false;
                     if (screen_state.screen == Screen::Game && !game_over_active &&
                         !game_won_active) {
                         paused = true;
@@ -1010,6 +1014,23 @@ int run(int argc, char* argv[]) {
                             }
                         }
                     } else {
+                        if (screen_state.settings_bar_drag) {
+                            if (event.motion.state & SDL_BUTTON_LMASK) {
+                                const SDL_Rect& track = screen_state.settings_bar_track;
+                                const SDL_Rect& thumb = screen_state.settings_bar_thumb;
+                                const int max_scroll = screen_state.settings_bar_max_scroll;
+                                const int travel = std::max(1, track.h - thumb.h);
+                                int thumb_y = event.motion.y - screen_state.settings_bar_grab_dy;
+                                if (thumb_y < track.y) thumb_y = track.y;
+                                if (thumb_y > track.y + travel) thumb_y = track.y + travel;
+                                screen_state.settings_scroll =
+                                    (max_scroll <= 0)
+                                        ? 0
+                                        : ((thumb_y - track.y) * max_scroll / travel);
+                            } else {
+                                screen_state.settings_bar_drag = false;
+                            }
+                        }
                         if (screen_state.settings_drag >= 0) {
                             if (event.motion.state & SDL_BUTTON_LMASK) {
                                 set_setting_from_x(screen_state.settings_drag, event.motion.x);
@@ -1165,6 +1186,31 @@ int run(int argc, char* argv[]) {
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {
+                    if (screen_state.settings_tab == SETTINGS_TAB_DATA &&
+                        screen_state.settings_bar_max_scroll > 0) {
+                        const SDL_Rect& track = screen_state.settings_bar_track;
+                        const SDL_Rect& thumb = screen_state.settings_bar_thumb;
+                        if (SDL_PointInRect(&pt, &thumb)) {
+                            screen_state.settings_bar_drag = true;
+                            screen_state.settings_bar_grab_dy = pt.y - thumb.y;
+                            audio.play(SoundId::Click);
+                            continue;
+                        }
+                        if (SDL_PointInRect(&pt, &track)) {
+                            const int travel = std::max(1, track.h - thumb.h);
+                            int thumb_y = pt.y - thumb.h / 2;
+                            const int min_y = track.y;
+                            const int max_y = track.y + travel;
+                            if (thumb_y < min_y) thumb_y = min_y;
+                            if (thumb_y > max_y) thumb_y = max_y;
+                            screen_state.settings_scroll =
+                                (thumb_y - track.y) * screen_state.settings_bar_max_scroll / travel;
+                            screen_state.settings_bar_drag = true;
+                            screen_state.settings_bar_grab_dy = pt.y - thumb_y;
+                            audio.play(SoundId::Click);
+                            continue;
+                        }
+                    }
                     const int item = settings_at(screen_state, &pt);
                     if (item >= 200) {
                         // Иконка подсказки: звук не нужен, tooltip показывается по hover.
@@ -1174,6 +1220,7 @@ int run(int argc, char* argv[]) {
                         if (tab != screen_state.settings_tab) {
                             screen_state.settings_tab = tab;
                             screen_state.settings_drag = -1;
+                            screen_state.settings_bar_drag = false;
                             screen_state.settings_scroll = 0;
                             screen_state.settings_panel_scroll = 0;
                             screen_state.settings_confirm_action = 0;
@@ -1196,6 +1243,7 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_popup = true;
                         screen_state.settings_data_scroll = 0;
                         screen_state.settings_data_scroll_drag = false;
+                        screen_state.settings_bar_drag = false;
                         audio.play(SoundId::Click);
                     } else if (item == SETTING_DATA_EXPORT) {
                         stop_fps_input(true);
@@ -1325,6 +1373,7 @@ int run(int argc, char* argv[]) {
             } else if (event.type == SDL_MOUSEBUTTONUP) {
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     screen_state.settings_drag = -1;
+                    screen_state.settings_bar_drag = false;
                     screen_state.settings_data_scroll_drag = false;
                 }
             } else if (event.type == SDL_TEXTINPUT) {

@@ -962,6 +962,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         st.settings_tracks[i] = {0, 0, 0, 0};
         st.settings_help_rects[i] = {0, 0, 0, 0};
     }
+    st.settings_bar_max_scroll = 0;
+    st.settings_bar_track = {0, 0, 0, 0};
+    st.settings_bar_thumb = {0, 0, 0, 0};
 
     const char* tooltip = nullptr;
     SDL_Rect tooltip_anchor{0, 0, 0, 0};
@@ -1111,16 +1114,24 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         ui.clear_clip_rect();
 
-        // Простой индикатор скролла.
+        // Скроллбар вкладки Data: его можно тянуть мышью и кликать по треку.
+        st.settings_bar_max_scroll = max_scroll;
         if (max_scroll > 0) {
-            const int bar_x = panel_x + pw - ui.px(10);
+            const int bar_w = ui.px(16);
+            const int bar_x = panel_x + pw - bar_w - ui.px(2);
             const int bar_y = content_top;
             const int bar_h = std::max(1, view_h);
             const int thumb_h =
-                std::min(bar_h, std::max(ui.px(16), bar_h * visible_slots / std::max(1, total_slots)));
-            const int thumb_y = bar_y + (bar_h - thumb_h) * scroll_px / std::max(1, overflow);
-            ui.fill_rect(bar_x, bar_y, ui.px(6), bar_h, 45, 45, 45);
-            ui.fill_rect(bar_x, thumb_y, ui.px(6), thumb_h, 140, 140, 140);
+                std::min(bar_h, std::max(ui.px(18), bar_h * visible_slots / std::max(1, total_slots)));
+            const int thumb_y =
+                bar_y + (bar_h - thumb_h) * st.settings_scroll / std::max(1, max_scroll);
+            st.settings_bar_track = {bar_x, bar_y, bar_w, bar_h};
+            st.settings_bar_thumb = {bar_x, thumb_y, bar_w, thumb_h};
+            ui.fill_rect(bar_x, bar_y, bar_w, bar_h, 40, 40, 40);
+            ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 120, 120, 120);
+            ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 175, 175, 175);
+        } else {
+            st.settings_bar_drag = false;
         }
     } else {
         enum class RowKind { Slider, Toggle, FpsInput };

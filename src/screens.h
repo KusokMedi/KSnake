@@ -102,6 +102,11 @@ struct ScreenState {
     int settings_drag = -1;
     int settings_scroll = 0;
     int settings_panel_scroll = 0;
+    bool settings_bar_drag = false;
+    int settings_bar_grab_dy = 0;
+    int settings_bar_max_scroll = 0;
+    SDL_Rect settings_bar_track = {0, 0, 0, 0};
+    SDL_Rect settings_bar_thumb = {0, 0, 0, 0};
     bool settings_fps_input_active = false;
     std::string settings_fps_input;
     uint64_t settings_fps_inf_at_ms = 0;
