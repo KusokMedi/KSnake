@@ -1348,6 +1348,7 @@ int run(int argc, char* argv[]) {
                             static_cast<int>(std::lround(screen_state.skins_anim_index)), 0, SKIN_COUNT - 1);
                         screen_state.skins_drag_start_focus = screen_state.skins_anim_index;
                         screen_state.skins_press_index = item;
+                        play_ui_click();
                     } else if (item == SKINS_ITEM_UP) {
                         apply_skin_index(current_skin_index() - 1);
                         play_ui_click();
@@ -1609,7 +1610,6 @@ int run(int argc, char* argv[]) {
                         if (!screen_state.skins_drag_moved &&
                             screen_state.skins_press_index >= 0 && screen_state.skins_press_index < SKIN_COUNT) {
                             apply_skin_index(screen_state.skins_press_index);
-                            play_ui_click();
                         } else if (screen_state.skins_drag_moved) {
                             const int nearest = std::clamp(
                                 static_cast<int>(std::lround(screen_state.skins_anim_index)),
