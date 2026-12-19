@@ -1031,7 +1031,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
     // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
     const int outer_margin = ui.px(16);
-    const double h_ratio = 0.84;
+    // Почти вся высота окна: при 960x540 вкладка Video с пятью строками должна
+    // помещаться без прокрутки, а размеры строк остаются фиксированными.
+    const double h_ratio = 0.94;
     const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
     const int ph = std::max(1, std::min(std::max(ui.px(280), static_cast<int>(win_h * h_ratio)),
                                         win_h - outer_margin));
@@ -1266,14 +1268,16 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             {SETTING_PITCH_ENABLED, "Pitch variation", RowKind::Toggle, nullptr},
             {SETTING_PITCH_RANGE, "Pitch range", RowKind::Slider, nullptr},
         };
-        const RowDef video_rows_def[4] = {
+        const RowDef video_rows_def[5] = {
             {SETTING_VSYNC, "VSync", RowKind::Toggle, nullptr},
             {SETTING_FPS_UNLOCK, "SCFL", RowKind::Toggle, "Set Custom Fps Limit"},
             {SETTING_FPS_LIMIT, "FPS limit", RowKind::FpsInput, nullptr},
+            {SETTING_SHOW_FPS, "Show FPS counter", RowKind::Toggle, nullptr},
             {SETTING_FULLSCREEN, "Fullscreen on start", RowKind::Toggle, nullptr},
         };
-        const RowDef* rows = (st.settings_tab == SETTINGS_TAB_SOUND) ? sound_rows_def : video_rows_def;
-        const int row_count = 4;
+        const bool sound_tab = st.settings_tab == SETTINGS_TAB_SOUND;
+        const RowDef* rows = sound_tab ? sound_rows_def : video_rows_def;
+        const int row_count = sound_tab ? 4 : 5;
 
         auto item_value = [&](int id) -> int {
             if (id == SETTING_VOLUME) return s.volume;
@@ -1286,6 +1290,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (id == SETTING_PITCH_ENABLED) return s.pitch_enabled;
             if (id == SETTING_VSYNC) return s.vsync;
             if (id == SETTING_FPS_UNLOCK) return s.fps_unlock;
+            if (id == SETTING_SHOW_FPS) return s.show_fps;
             if (id == SETTING_FULLSCREEN) return s.fullscreen_on_start;
             return false;
         };
@@ -1691,6 +1696,17 @@ void render_screen(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         case Screen::Menu:
             draw_menu(ui, st, f);
             break;
+    }
+
+    // Счётчик FPS поверх любого экрана в левом верхнем углу окна. Во время
+    // первого полусекундного замера показываем прочерки.
+    if (f.settings && f.settings->show_fps) {
+        const std::string text =
+            "FPS: " + (f.fps > 0 ? std::to_string(f.fps) : std::string("--"));
+        int tw = 0, th = 0;
+        text_size(ui.small(), text.c_str(), tw, th);
+        (void)th;
+        ui.render_text(ui.small(), text.c_str(), ui.px(8) + tw / 2, ui.px(11), 200, 230, 200);
     }
 }
 

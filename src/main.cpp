@@ -12,6 +12,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -84,6 +85,7 @@ bool export_game_data(const std::string& export_path, const Settings& settings, 
         {"pitch_enabled", settings.pitch_enabled},
         {"pitch_percent", settings.pitch_percent},
         {"fullscreen_on_start", settings.fullscreen_on_start},
+        {"show_fps", settings.show_fps},
         {"vsync", settings.vsync},
         {"fps_unlock", settings.fps_unlock},
         {"fps_limit", settings.fps_limit},
@@ -124,6 +126,7 @@ bool import_game_data(const std::string& export_path, const std::string& legacy_
         get_bool("pitch_enabled", ns.pitch_enabled);
         get_int("pitch_percent", ns.pitch_percent);
         get_bool("fullscreen_on_start", ns.fullscreen_on_start);
+        get_bool("show_fps", ns.show_fps);
         get_bool("vsync", ns.vsync);
         get_bool("fps_unlock", ns.fps_unlock);
         get_int("fps_limit", ns.fps_limit);
@@ -752,6 +755,8 @@ int run(int argc, char* argv[]) {
             settings.pitch_enabled = !settings.pitch_enabled;
         } else if (item == SETTING_FULLSCREEN) {
             settings.fullscreen_on_start = !settings.fullscreen_on_start;
+        } else if (item == SETTING_SHOW_FPS) {
+            settings.show_fps = !settings.show_fps;
         } else if (item == SETTING_VSYNC) {
             settings.vsync = !settings.vsync;
             if (settings.vsync) {
@@ -947,6 +952,9 @@ int run(int argc, char* argv[]) {
     // отрисованное состояние, а не пустую структуру.
     ScreenFrame frame{};
     Uint32 now = SDL_GetTicks();
+    int fps_display = 0;
+    double fps_accum_ms = 0.0;
+    int fps_accum_frames = 0;
     auto draw_frame = [&]() {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -972,6 +980,7 @@ int run(int argc, char* argv[]) {
         frame.igt_ms = static_cast<Uint32>(igt_ms);
         frame.move_t = move_t;
         frame.best_score = best_score;
+        frame.fps = fps_display;
         frame.now = now;
         frame.paused = paused;
         frame.game_over = game_over_active;
@@ -989,9 +998,23 @@ int run(int argc, char* argv[]) {
 
     while (running) {
         const double frame_begin = now_ms();
-        double frame_delta = frame_begin - last_frame_ms;
+        const double raw_frame_delta = frame_begin - last_frame_ms;
+        double frame_delta = raw_frame_delta;
         last_frame_ms = frame_begin;
         if (frame_delta < 0.0) frame_delta = 0.0;
+
+        // Счётчик FPS: копим реальное время кадров окнами по 500 мс. Долгие
+        // паузы (диалог, сворачивание) пропускаем, чтобы не показывать мусор.
+        if (raw_frame_delta > 0.0 && raw_frame_delta <= 250.0) {
+            fps_accum_ms += raw_frame_delta;
+            ++fps_accum_frames;
+            if (fps_accum_ms >= 500.0) {
+                fps_display = static_cast<int>(
+                    std::lround(fps_accum_frames * 1000.0 / fps_accum_ms));
+                fps_accum_ms = 0.0;
+                fps_accum_frames = 0;
+            }
+        }
 
         // Prevent "spiral of death" (extreme speedups) after freezes
         if (frame_delta > 250.0) {
@@ -1476,8 +1499,8 @@ int run(int argc, char* argv[]) {
                                 }
                             }
                         } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
-                                   item == SETTING_FULLSCREEN || item == SETTING_VSYNC ||
-                                   item == SETTING_FPS_UNLOCK) {
+                                   item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
+                                   item == SETTING_VSYNC || item == SETTING_FPS_UNLOCK) {
                             if (!settings_item_dimmed(settings, item) || item == SETTING_VSYNC ||
                                 item == SETTING_FPS_UNLOCK) {
                                 toggle_setting(item);
@@ -1566,8 +1589,8 @@ int run(int argc, char* argv[]) {
                             settings_changed(true);
                         }
                     } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
-                               item == SETTING_FULLSCREEN || item == SETTING_VSYNC ||
-                               item == SETTING_FPS_UNLOCK) {
+                               item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
+                               item == SETTING_VSYNC || item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
                     } else {
                         screen_state.settings_panel_scroll =

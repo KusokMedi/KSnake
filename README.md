@@ -27,9 +27,10 @@ Read this in [Русский](README_RU.md).
   Kenney, played through SDL2 audio; without an audio device or sound files the
   game runs silently)
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
-  pitch variation on/off and range 0–15%, fullscreen-on-start, VSync and SCFL
+  pitch variation on/off and range 0–15%, fullscreen-on-start, VSync, SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
-  must stay enabled); Data tab shows all stored game data, exports data through a system
+  must stay enabled) and an optional FPS counter in the top-left corner (off by default);
+  Data tab shows all stored game data, exports data through a system
   save dialog so the destination can be chosen (defaulting to `KSnake-data-export.json` in
   your home directory; when no system dialog is available, an in-game path field is shown),
   imports the readable JSON export from `KSnake-data-export.json` in your home directory,

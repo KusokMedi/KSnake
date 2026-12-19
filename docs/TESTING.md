@@ -94,7 +94,7 @@ tests/build/unit_filedialog
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_settings` 45/0, `unit_util` 165/0, `unit_update` 84/0, `unit_filedialog` 12/0.
+`unit_settings` 47/0, `unit_util` 165/0, `unit_update` 84/0, `unit_filedialog` 12/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
@@ -106,7 +106,7 @@ Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
   repository root).
 - `unit_settings` covers defaults (volume 75%, mute off, pitch variation on at 6%,
   plain JSON save format, legacy/encrypted migration compatibility,
-  fullscreen-on-start off, VSync on, FPS unlock off, FPS limit 300), clamping
+  fullscreen-on-start off, FPS counter off, VSync on, FPS unlock off, FPS limit 300), clamping
   (including FPS limit min/max and VSync-forces-unlock rule), save/load round-trip,
   partial/invalid fields, corrupt or non-object JSON, and save failure to a missing
   directory.

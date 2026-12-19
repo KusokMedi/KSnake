@@ -34,6 +34,7 @@ void test_defaults() {
     check(s.pitch_percent == SETTINGS_PITCH_DEFAULT && s.pitch_percent == 6,
           "default pitch range is 6%");
     check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
+    check(!s.show_fps, "default show_fps is off");
     check(s.vsync, "default vsync is on");
     check(!s.fps_unlock, "default fps unlock is off");
     check(s.fps_limit == SETTINGS_FPS_LIMIT_DEFAULT && s.fps_limit == 300,
@@ -80,7 +81,7 @@ void test_missing() {
     check(!r.loaded && !r.corrupt, "missing file is not loaded and not corrupt");
     check(r.settings.volume == 75 && !r.settings.muted &&
               r.settings.pitch_enabled && r.settings.pitch_percent == 6 &&
-              !r.settings.fullscreen_on_start,
+              !r.settings.fullscreen_on_start && !r.settings.show_fps,
           "missing file falls back to defaults");
 }
 
@@ -92,6 +93,7 @@ void test_roundtrip() {
     s.pitch_enabled = false;
     s.pitch_percent = 12;
     s.fullscreen_on_start = true;
+    s.show_fps = true;
     s.vsync = false;
     s.fps_unlock = true;
     s.fps_limit = 144;
@@ -100,7 +102,7 @@ void test_roundtrip() {
     check(r.loaded && !r.corrupt, "saved settings load cleanly");
     const Settings& got = r.settings;
     check(got.volume == 33 && got.muted && !got.pitch_enabled &&
-              got.pitch_percent == 12 && got.fullscreen_on_start &&
+              got.pitch_percent == 12 && got.fullscreen_on_start && got.show_fps &&
               !got.vsync && got.fps_unlock && got.fps_limit == 144,
           "roundtrip preserves every field");
     remove_file(path);
@@ -109,7 +111,8 @@ void test_roundtrip() {
 void test_partial_and_invalid_fields() {
     const std::string path = tmp_path("partial.json");
     check(write_text_file(path, "{\"volume\": 300, \"muted\": true, "
-                                "\"pitch_percent\": -5, \"pitch_enabled\": \"yes\"}"),
+                                "\"pitch_percent\": -5, \"pitch_enabled\": \"yes\", "
+                                "\"show_fps\": \"yes\"}"),
           "write partial settings fixture");
     const SettingsLoadResult r = load_settings(path);
     check(r.loaded && !r.corrupt, "partial settings file is valid");
@@ -118,6 +121,7 @@ void test_partial_and_invalid_fields() {
     check(r.settings.pitch_percent == 0, "out-of-range pitch clamps on load");
     check(r.settings.pitch_enabled, "wrong-type field keeps default");
     check(!r.settings.fullscreen_on_start, "missing field keeps default");
+    check(!r.settings.show_fps, "wrong-type show_fps keeps default");
     check(r.settings.vsync, "missing vsync keeps default");
     check(!r.settings.fps_unlock, "missing fps_unlock keeps default");
     check(r.settings.fps_limit == 300, "missing fps_limit keeps default");

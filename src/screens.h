@@ -45,17 +45,18 @@ constexpr int SETTING_PITCH_RANGE = 3;
 constexpr int SETTING_VSYNC = 4;
 constexpr int SETTING_FPS_UNLOCK = 5;
 constexpr int SETTING_FPS_LIMIT = 6;
-constexpr int SETTING_FULLSCREEN = 7;
-constexpr int SETTING_DATA_SHOW = 8;
-constexpr int SETTING_DATA_EXPORT = 9;
-constexpr int SETTING_DATA_IMPORT = 10;
-constexpr int SETTING_DATA_DELETE_SCORES = 11;
-constexpr int SETTING_DATA_DELETE_SETTINGS = 12;
-constexpr int SETTING_DATA_DELETE_ALL = 13;
-constexpr int SETTING_DATA_CONFIRM_YES = 14;
-constexpr int SETTING_DATA_CONFIRM_NO = 15;
-constexpr int SETTING_BACK = 16;
-constexpr int SETTING_COUNT = 17;
+constexpr int SETTING_SHOW_FPS = 7;
+constexpr int SETTING_FULLSCREEN = 8;
+constexpr int SETTING_DATA_SHOW = 9;
+constexpr int SETTING_DATA_EXPORT = 10;
+constexpr int SETTING_DATA_IMPORT = 11;
+constexpr int SETTING_DATA_DELETE_SCORES = 12;
+constexpr int SETTING_DATA_DELETE_SETTINGS = 13;
+constexpr int SETTING_DATA_DELETE_ALL = 14;
+constexpr int SETTING_DATA_CONFIRM_YES = 15;
+constexpr int SETTING_DATA_CONFIRM_NO = 16;
+constexpr int SETTING_BACK = 17;
+constexpr int SETTING_COUNT = 18;
 
 struct MenuItem {
     const char* label;
@@ -158,6 +159,7 @@ struct ScreenFrame {
     int score = 0;
     Uint32 igt_ms = 0;
     int best_score = 0;
+    int fps = 0;  // сглаженный счётчик кадров, обновляется в главном цикле
     Uint32 now = 0;
     // Доля текущего тика (0..1) для интерполяции движения змейки между
     // логическими шагами. 1.0 — рисовать текущие клетки без сдвига.
