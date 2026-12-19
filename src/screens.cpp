@@ -613,26 +613,26 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         ui.render_text(ui.small(), msg3.c_str(), cx, y + line_h / 2, 180, 220, 255);
         const int by = panel_y + ph - pad - btn_h;
         const int btn_w = (row_w - ui.px(10)) / 2;
-        st.settings_import_confirm_no = {panel_x + pad, by, btn_w, btn_h};
-        st.settings_import_confirm_yes = {panel_x + pad + btn_w + ui.px(10), by, row_w - btn_w - ui.px(10), btn_h};
+        st.settings_import_confirm_yes = {panel_x + pad, by, btn_w, btn_h};
+        st.settings_import_confirm_no = {panel_x + pad + btn_w + ui.px(10), by, row_w - btn_w - ui.px(10), btn_h};
         const bool hno = st.settings_import_confirm_hover == 0;
         const bool hyes = st.settings_import_confirm_hover == 1;
-        ui.fill_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
-                     st.settings_import_confirm_no.w, st.settings_import_confirm_no.h,
-                     hno ? 72 : 42, hno ? 72 : 42, hno ? 72 : 42);
-        if (hno) ui.stroke_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
-                                st.settings_import_confirm_no.w, st.settings_import_confirm_no.h, 150, 150, 150);
-        ui.render_text(ui.button(), "No", st.settings_import_confirm_no.x + st.settings_import_confirm_no.w / 2,
-                       st.settings_import_confirm_no.y + st.settings_import_confirm_no.h / 2,
-                       hno ? 235 : 200, hno ? 235 : 200, hno ? 235 : 200);
         ui.fill_rect(st.settings_import_confirm_yes.x, st.settings_import_confirm_yes.y,
                      st.settings_import_confirm_yes.w, st.settings_import_confirm_yes.h,
                      hyes ? 56 : 20, hyes ? 110 : 40, hyes ? 62 : 24);
         if (hyes) ui.stroke_rect(st.settings_import_confirm_yes.x, st.settings_import_confirm_yes.y,
                                  st.settings_import_confirm_yes.w, st.settings_import_confirm_yes.h, 150, 255, 175);
-        ui.render_text(ui.button(), "Yes, import", st.settings_import_confirm_yes.x + st.settings_import_confirm_yes.w / 2,
+        ui.render_text(ui.button(), "Yes, import!", st.settings_import_confirm_yes.x + st.settings_import_confirm_yes.w / 2,
                        st.settings_import_confirm_yes.y + st.settings_import_confirm_yes.h / 2,
                        hyes ? 150 : 46, hyes ? 255 : 204, hyes ? 175 : 113);
+        ui.fill_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
+                     st.settings_import_confirm_no.w, st.settings_import_confirm_no.h,
+                     hno ? 130 : 60, hno ? 40 : 24, hno ? 40 : 24);
+        if (hno) ui.stroke_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
+                                st.settings_import_confirm_no.w, st.settings_import_confirm_no.h, 255, 120, 120);
+        ui.render_text(ui.button(), "No, thank you.", st.settings_import_confirm_no.x + st.settings_import_confirm_no.w / 2,
+                       st.settings_import_confirm_no.y + st.settings_import_confirm_no.h / 2,
+                       hno ? 255 : 231, hno ? 120 : 90, hno ? 120 : 90);
         (void)title_w;
         return;
     }
