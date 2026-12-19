@@ -686,6 +686,8 @@ int run(int argc, char* argv[]) {
             settings.fullscreen_on_start = !settings.fullscreen_on_start;
         } else if (item == SETTING_SHOW_FPS) {
             settings.show_fps = !settings.show_fps;
+        } else if (item == SETTING_HIDE_CURSOR) {
+            settings.hide_cursor = !settings.hide_cursor;
         } else if (item == SETTING_VSYNC) {
             settings.vsync = !settings.vsync;
             if (settings.vsync) {
@@ -887,6 +889,19 @@ int run(int argc, char* argv[]) {
     double limiter_deadline_ms = 0.0;
     bool limiter_active_prev = false;
     int limiter_cap_hz_prev = 0;
+    bool cursor_hidden = false;
+    // Курсор скрыт только в активной игре: на паузе, в Game Over и вне поля
+    // он нужен для кликабельных кнопок и меню.
+    auto update_cursor_visibility = [&]() {
+        const bool hide = settings.hide_cursor &&
+                          screen_state.screen == Screen::Game &&
+                          !paused && !game_over_active && !game_won_active;
+        if (hide != cursor_hidden) {
+            SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE);
+            cursor_hidden = hide;
+            log_event("CURSOR hidden=%d", hide ? 1 : 0);
+        }
+    };
     auto draw_frame = [&]() {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -1432,7 +1447,8 @@ int run(int argc, char* argv[]) {
                             }
                         } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
                                    item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
-                                   item == SETTING_VSYNC || item == SETTING_FPS_UNLOCK) {
+                                   item == SETTING_HIDE_CURSOR || item == SETTING_VSYNC ||
+                                   item == SETTING_FPS_UNLOCK) {
                             if (!settings_item_dimmed(settings, item) || item == SETTING_VSYNC ||
                                 item == SETTING_FPS_UNLOCK) {
                                 toggle_setting(item);
@@ -1522,7 +1538,8 @@ int run(int argc, char* argv[]) {
                         }
                     } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
                                item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
-                               item == SETTING_VSYNC || item == SETTING_FPS_UNLOCK) {
+                               item == SETTING_HIDE_CURSOR || item == SETTING_VSYNC ||
+                               item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
                     } else {
                         screen_state.settings_panel_scroll =
@@ -1736,6 +1753,7 @@ int run(int argc, char* argv[]) {
             }
         }
 
+        update_cursor_visibility();
         draw_frame();
 
         SDL_RenderPresent(renderer);
@@ -1808,6 +1826,10 @@ int run(int argc, char* argv[]) {
         flush_pending_score();
     }
 
+    if (cursor_hidden) {
+        SDL_ShowCursor(SDL_ENABLE);
+        cursor_hidden = false;
+    }
     live_redraw_uninstall();
     audio.shutdown();
     ui.destroy();

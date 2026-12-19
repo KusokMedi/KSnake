@@ -71,6 +71,8 @@ static bool parse_settings_json(const std::string& body, Settings& out, bool& co
         if (read_bool_field(j, "fullscreen_on_start", b)) s.fullscreen_on_start = b;
         b = s.show_fps;
         if (read_bool_field(j, "show_fps", b)) s.show_fps = b;
+        b = s.hide_cursor;
+        if (read_bool_field(j, "hide_cursor", b)) s.hide_cursor = b;
         b = s.vsync;
         if (read_bool_field(j, "vsync", b)) s.vsync = b;
         b = s.fps_unlock;
@@ -125,6 +127,7 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["pitch_percent"] = s.pitch_percent;
     j["fullscreen_on_start"] = s.fullscreen_on_start;
     j["show_fps"] = s.show_fps;
+    j["hide_cursor"] = s.hide_cursor;
     j["vsync"] = s.vsync;
     j["fps_unlock"] = s.fps_unlock;
     j["fps_limit"] = s.fps_limit;

@@ -56,6 +56,7 @@ void test_export_import() {
     s.pitch_percent = 11;
     s.fullscreen_on_start = true;
     s.show_fps = true;
+    s.hide_cursor = false;
     s.vsync = false;
     s.fps_unlock = true;
     s.fps_limit = 144;
@@ -67,13 +68,15 @@ void test_export_import() {
           "export contains type");
     check(body.find("\"show_fps\": true") != std::string::npos,
           "export contains show_fps");
+    check(body.find("\"hide_cursor\": false") != std::string::npos,
+          "export contains hide_cursor");
 
     Settings got;
     int score = 0;
     check(import_game_data(path, missing, got, score), "import reads export");
     check(got.volume == 42 && got.muted && !got.pitch_enabled && got.pitch_percent == 11 &&
-              got.fullscreen_on_start && got.show_fps && !got.vsync && got.fps_unlock &&
-              got.fps_limit == 144 && score == 77,
+              got.fullscreen_on_start && got.show_fps && !got.hide_cursor &&
+              !got.vsync && got.fps_unlock && got.fps_limit == 144 && score == 77,
           "import preserves settings and score");
 
     const std::string legacy = dir + "/legacy.json";

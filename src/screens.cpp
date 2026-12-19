@@ -887,13 +887,13 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int title_gap = ui.px(14);
     int tab_h = ui.px(40);
     int tab_gap = ui.px(14);
-    int row_gap = ui.px(10);
-    int row_h = ui.px(46);
+    int row_gap = ui.px(5);
+    int row_h = ui.px(42);
     int back_h = ui.px(48);
 
     // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
     const int outer_margin = ui.px(16);
-    // Почти вся высота окна: при 960x540 вкладка Video с пятью строками должна
+    // Почти вся высота окна: при 960x540 вкладка Video с шестью строками должна
     // помещаться без прокрутки, а размеры строк остаются фиксированными.
     const double h_ratio = 0.94;
     const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
@@ -1130,16 +1130,17 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             {SETTING_PITCH_ENABLED, "Pitch variation", RowKind::Toggle, nullptr},
             {SETTING_PITCH_RANGE, "Pitch range", RowKind::Slider, nullptr},
         };
-        const RowDef video_rows_def[5] = {
+        const RowDef video_rows_def[6] = {
             {SETTING_VSYNC, "VSync", RowKind::Toggle, nullptr},
             {SETTING_FPS_UNLOCK, "SCFL", RowKind::Toggle, "Set Custom Fps Limit"},
             {SETTING_FPS_LIMIT, "FPS limit", RowKind::FpsInput, nullptr},
             {SETTING_SHOW_FPS, "Show FPS counter", RowKind::Toggle, nullptr},
+            {SETTING_HIDE_CURSOR, "Hide cursor in game", RowKind::Toggle, nullptr},
             {SETTING_FULLSCREEN, "Fullscreen on start", RowKind::Toggle, nullptr},
         };
         const bool sound_tab = st.settings_tab == SETTINGS_TAB_SOUND;
         const RowDef* rows = sound_tab ? sound_rows_def : video_rows_def;
-        const int row_count = sound_tab ? 4 : 5;
+        const int row_count = sound_tab ? 4 : 6;
 
         auto item_value = [&](int id) -> int {
             if (id == SETTING_VOLUME) return s.volume;
@@ -1153,6 +1154,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (id == SETTING_VSYNC) return s.vsync;
             if (id == SETTING_FPS_UNLOCK) return s.fps_unlock;
             if (id == SETTING_SHOW_FPS) return s.show_fps;
+            if (id == SETTING_HIDE_CURSOR) return s.hide_cursor;
             if (id == SETTING_FULLSCREEN) return s.fullscreen_on_start;
             return false;
         };
