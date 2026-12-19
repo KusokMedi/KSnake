@@ -906,13 +906,14 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int line_w = 0, line_h = 0;
     text_size(ui.small(), "Ag", line_w, line_h);
 
-    int pad = (win_h < ui.px(520)) ? ui.px(12) : ui.px(24);
-    int title_gap = ui.px(14);
-    int tab_h = ui.px(40);
-    int tab_gap = ui.px(14);
-    int row_gap = ui.px(10);
-    int back_gap = ui.px(18);
-    int back_h = ui.px(48);
+    const bool small_h = win_h < ui.px(560);
+    int pad = small_h ? ui.px(8) : ui.px(24);
+    int title_gap = small_h ? ui.px(6) : ui.px(14);
+    int tab_h = small_h ? ui.px(30) : ui.px(40);
+    int tab_gap = small_h ? ui.px(6) : ui.px(14);
+    int row_gap = small_h ? ui.px(4) : ui.px(10);
+    int back_gap = small_h ? ui.px(6) : ui.px(18);
+    int back_h = small_h ? ui.px(34) : ui.px(48);
 
     const int sound_rows = 4;
     const int video_rows = 4;
@@ -922,10 +923,10 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
 
     // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
-    const int outer_margin = (win_h < ui.px(520)) ? ui.px(8) : ui.px(16);
-    const double h_ratio = (win_h < ui.px(520)) ? 0.96 : 0.84;
-    const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
-    const int ph = std::max(1, std::min(std::max(ui.px(300), static_cast<int>(win_h * h_ratio)),
+    const int outer_margin = small_h ? ui.px(4) : ui.px(16);
+    const double h_ratio = small_h ? 0.985 : 0.84;
+    const int pw = std::max(1, std::min(ui.px(620), win_w - (small_h ? ui.px(8) : ui.px(16))));
+    const int ph = std::max(1, std::min(std::max(ui.px(280), static_cast<int>(win_h * h_ratio)),
                                         win_h - outer_margin));
 
     // Подбираем высоту строки так, чтобы 4 базовых ряда заполняли пространство.
@@ -1040,7 +1041,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         const int back_y_pos = panel_top + ph - pad - back_h;
         const int content_top = y;
-        const int content_bottom_limit = back_y_pos - ui.px(10);
+        const int content_bottom_limit = back_y_pos - ui.px(6);
         const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
         const int min_slot_h = ui.px(34) + row_gap;
         int visible_slots = std::max(1, (content_bottom_limit - content_top + row_gap) / std::max(1, min_slot_h));
@@ -1291,7 +1292,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const int bw = row_w;
     const int back_y = panel_top + ph - pad - back_h;
     // Фон под кнопкой Back, чтобы элементы вкладки Data не просвечивали/заезжали.
-    const int footer_top = back_y - ui.px(6);
+    const int footer_top = back_y - ui.px(4);
     ui.fill_rect(panel_x + 1, footer_top, pw - 2, panel_top + ph - footer_top - 1, 26, 26, 26);
     const SDL_Rect back{row_x, back_y, bw, back_h};
     st.settings_rects[SETTING_BACK] = back;
