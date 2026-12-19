@@ -576,6 +576,66 @@ void draw_updates(Ui& ui, ScreenState& st, const UpdateChecker& updates,
 
 void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const Settings& s = f.settings ? *f.settings : default_settings();
+    if (st.settings_import_confirm_popup) {
+        ui.draw_dim(160);
+        const int cx = ui.lay_w() / 2;
+        const int cy = ui.lay_h() / 2;
+        const int win_w = ui.lay_w();
+        const int win_h = ui.lay_h();
+        const char* title = "Import data";
+        int title_w = 0, title_h = 0;
+        text_size(ui.gameover(), title, title_w, title_h);
+        int line_h = 0, line_w = 0;
+        text_size(ui.small(), "Ag", line_w, line_h);
+        const int pad = ui.px(22);
+        const int gap = ui.px(14);
+        const int btn_h = ui.px(46);
+        const int pw = std::max(1, std::min(ui.px(680), win_w - ui.px(16)));
+        const int row_w = pw - 2 * pad;
+        const std::string path = st.settings_import_path.empty() ? "(no file selected)" : st.settings_import_path;
+        const std::string msg1 = "Are you sure you want to import data from this file?";
+        const std::string msg2 = "Current data will be replaced.";
+        const std::string msg3 = ui.ellipsize(ui.small(), path, row_w);
+        const int msg_h = (line_h + ui.px(4)) * 3;
+        const int ph = std::max(1, std::min(pad + title_h + gap + msg_h + gap + btn_h + pad,
+                                            win_h - ui.px(16)));
+        const int panel_x = cx - pw / 2;
+        const int panel_y = cy - ph / 2;
+        ui.fill_rect(panel_x, panel_y, pw, ph, 26, 26, 26);
+        ui.stroke_rect(panel_x, panel_y, pw, ph, 70, 70, 70);
+        int y = panel_y + pad;
+        ui.render_text(ui.gameover(), title, cx, y + title_h / 2, 255, 200, 120);
+        y += title_h + gap;
+        ui.render_text(ui.small(), msg1.c_str(), cx, y + line_h / 2, 235, 235, 235);
+        y += line_h + ui.px(4);
+        ui.render_text(ui.small(), msg2.c_str(), cx, y + line_h / 2, 255, 200, 120);
+        y += line_h + ui.px(4);
+        ui.render_text(ui.small(), msg3.c_str(), cx, y + line_h / 2, 180, 220, 255);
+        const int by = panel_y + ph - pad - btn_h;
+        const int btn_w = (row_w - ui.px(10)) / 2;
+        st.settings_import_confirm_no = {panel_x + pad, by, btn_w, btn_h};
+        st.settings_import_confirm_yes = {panel_x + pad + btn_w + ui.px(10), by, row_w - btn_w - ui.px(10), btn_h};
+        const bool hno = st.settings_import_confirm_hover == 0;
+        const bool hyes = st.settings_import_confirm_hover == 1;
+        ui.fill_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
+                     st.settings_import_confirm_no.w, st.settings_import_confirm_no.h,
+                     hno ? 72 : 42, hno ? 72 : 42, hno ? 72 : 42);
+        if (hno) ui.stroke_rect(st.settings_import_confirm_no.x, st.settings_import_confirm_no.y,
+                                st.settings_import_confirm_no.w, st.settings_import_confirm_no.h, 150, 150, 150);
+        ui.render_text(ui.button(), "No", st.settings_import_confirm_no.x + st.settings_import_confirm_no.w / 2,
+                       st.settings_import_confirm_no.y + st.settings_import_confirm_no.h / 2,
+                       hno ? 235 : 200, hno ? 235 : 200, hno ? 235 : 200);
+        ui.fill_rect(st.settings_import_confirm_yes.x, st.settings_import_confirm_yes.y,
+                     st.settings_import_confirm_yes.w, st.settings_import_confirm_yes.h,
+                     hyes ? 56 : 20, hyes ? 110 : 40, hyes ? 62 : 24);
+        if (hyes) ui.stroke_rect(st.settings_import_confirm_yes.x, st.settings_import_confirm_yes.y,
+                                 st.settings_import_confirm_yes.w, st.settings_import_confirm_yes.h, 150, 255, 175);
+        ui.render_text(ui.button(), "Yes, import", st.settings_import_confirm_yes.x + st.settings_import_confirm_yes.w / 2,
+                       st.settings_import_confirm_yes.y + st.settings_import_confirm_yes.h / 2,
+                       hyes ? 150 : 46, hyes ? 255 : 204, hyes ? 175 : 113);
+        (void)title_w;
+        return;
+    }
     if (st.settings_info_popup) {
         ui.draw_dim(160);
         const int cx = ui.lay_w() / 2;

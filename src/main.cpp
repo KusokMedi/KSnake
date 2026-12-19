@@ -666,6 +666,12 @@ int run(int argc, char* argv[]) {
         screen_state.settings_import_import_rect = {0, 0, 0, 0};
         SDL_StopTextInput();
     };
+    auto close_import_confirm_popup = [&]() {
+        screen_state.settings_import_confirm_popup = false;
+        screen_state.settings_import_confirm_hover = -1;
+        screen_state.settings_import_confirm_yes = {0, 0, 0, 0};
+        screen_state.settings_import_confirm_no = {0, 0, 0, 0};
+    };
     auto close_info_popup = [&]() {
         screen_state.settings_info_popup = false;
         screen_state.settings_info_title.clear();
@@ -677,12 +683,54 @@ int run(int argc, char* argv[]) {
     auto show_info_popup = [&](const std::string& title, const std::string& message, bool is_error) {
         close_export_popup();
         close_import_popup();
+        close_import_confirm_popup();
         screen_state.settings_info_popup = true;
         screen_state.settings_info_title = title;
         screen_state.settings_info_message = message;
         screen_state.settings_info_is_error = is_error;
         screen_state.settings_info_hover = -1;
         screen_state.settings_info_ok_rect = {0, 0, 0, 0};
+    };
+    auto open_import_confirm_popup = [&]() {
+        stop_fps_input(true);
+        screen_state.settings_confirm_action = 0;
+        close_export_popup();
+        close_import_popup();
+        close_info_popup();
+        screen_state.settings_import_confirm_popup = true;
+        screen_state.settings_import_confirm_hover = -1;
+    };
+    auto do_import_from_selected_path = [&]() {
+        const std::string import_path = screen_state.settings_import_path.empty()
+                                            ? export_path
+                                            : screen_state.settings_import_path;
+        Settings imported_settings = default_settings();
+        int imported_score = 0;
+        if (import_game_data(import_path, legacy_export_path, imported_settings, imported_score)) {
+            settings = imported_settings;
+            save_settings(settings_path, settings);
+            remove_file(legacy_settings_path);
+            apply_settings_to_audio();
+            apply_vsync_setting();
+            if (imported_score > 0) {
+                save_best_score(scores_path, imported_score);
+                remove_file(legacy_scores_path);
+                remove_file(legacy_scores_path + ".lock");
+            } else {
+                remove_file(scores_path);
+                remove_file(scores_path + ".lock");
+                remove_file(legacy_scores_path);
+                remove_file(legacy_scores_path + ".lock");
+            }
+            best_score = imported_score > 0 ? imported_score : 0;
+            pending_best = 0;
+            last_export_path = import_path;
+            log_event("DATA imported from %s", import_path.c_str());
+            show_info_popup("Import successful", "Imported from:\n" + import_path, false);
+        } else {
+            log_event("DATA import failed path=%s", import_path.c_str());
+            show_info_popup("Import failed", "Could not read or parse file:\n" + import_path, true);
+        }
     };
     auto open_import_popup = [&](const std::string& initial_path) {
         stop_fps_input(true);
@@ -1147,6 +1195,17 @@ int run(int argc, char* argv[]) {
                         const int new_hover = SDL_PointInRect(&spt, &screen_state.settings_info_ok_rect) ? 0 : -1;
                         if (new_hover >= 0 && new_hover != screen_state.settings_info_hover) audio.play(SoundId::Hover);
                         screen_state.settings_info_hover = new_hover;
+                    } else if (screen_state.settings_import_confirm_popup) {
+                        screen_state.settings_hover = -1;
+                        screen_state.settings_data_hover = -1;
+                        screen_state.settings_export_hover = -1;
+                        screen_state.settings_import_hover = -1;
+                        SDL_Point spt{event.motion.x, event.motion.y};
+                        int new_hover = -1;
+                        if (SDL_PointInRect(&spt, &screen_state.settings_import_confirm_no)) new_hover = 0;
+                        else if (SDL_PointInRect(&spt, &screen_state.settings_import_confirm_yes)) new_hover = 1;
+                        if (new_hover >= 0 && new_hover != screen_state.settings_import_confirm_hover) audio.play(SoundId::Hover);
+                        screen_state.settings_import_confirm_hover = new_hover;
                     } else if (screen_state.settings_import_popup) {
                         screen_state.settings_hover = -1;
                         screen_state.settings_data_hover = -1;
@@ -1317,6 +1376,10 @@ int run(int argc, char* argv[]) {
                     if (screen_state.settings_info_popup) {
                         screen_state.ui_mouse_captured =
                             SDL_PointInRect(&pt, &screen_state.settings_info_ok_rect);
+                    } else if (screen_state.settings_import_confirm_popup) {
+                        screen_state.ui_mouse_captured =
+                            SDL_PointInRect(&pt, &screen_state.settings_import_confirm_yes) ||
+                            SDL_PointInRect(&pt, &screen_state.settings_import_confirm_no);
                     } else if (screen_state.settings_import_popup) {
                         screen_state.ui_mouse_captured =
                             SDL_PointInRect(&pt, &screen_state.settings_import_cancel_rect) ||
@@ -1351,6 +1414,17 @@ int run(int argc, char* argv[]) {
                     }
                     continue;
                 }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_import_confirm_popup) {
+                    if (SDL_PointInRect(&pt, &screen_state.settings_import_confirm_no)) {
+                        close_import_confirm_popup();
+                        play_ui_click();
+                    } else if (SDL_PointInRect(&pt, &screen_state.settings_import_confirm_yes)) {
+                        close_import_confirm_popup();
+                        play_ui_click();
+                        do_import_from_selected_path();
+                    }
+                    continue;
+                }
                 if (screen_state.screen == Screen::Settings && screen_state.settings_import_popup) {
                     if (SDL_PointInRect(&pt, &screen_state.settings_import_cancel_rect)) {
                         close_import_popup();
@@ -1360,8 +1434,10 @@ int run(int argc, char* argv[]) {
                         if (screen_state.settings_import_path.empty()) {
                             screen_state.settings_import_error = "Path cannot be empty";
                         } else {
-                            screen_state.settings_confirm_action = 4;
+                            const std::string p = screen_state.settings_import_path;
                             close_import_popup();
+                            screen_state.settings_import_path = p;
+                            open_import_confirm_popup();
                         }
                     }
                     continue;
@@ -1568,7 +1644,7 @@ int run(int argc, char* argv[]) {
                             "JSON files", "*.json");
                         if (dlg.status == SaveDialogStatus::Chosen) {
                             screen_state.settings_import_path = dlg.path;
-                            screen_state.settings_confirm_action = 4;
+                            open_import_confirm_popup();
                             log_event("DATA import dialog path=%s", dlg.path.c_str());
                         } else if (dlg.status == SaveDialogStatus::Unavailable) {
                             log_event("DATA import dialog unavailable, using path input");
@@ -1632,36 +1708,7 @@ int run(int argc, char* argv[]) {
                             log_event("DATA deleted all -> defaults");
                             screen_to_menu();
                         } else if (action == 4) {
-                            const std::string import_path = screen_state.settings_import_path.empty()
-                                                                ? export_path
-                                                                : screen_state.settings_import_path;
-                            Settings imported_settings = default_settings();
-                            int imported_score = 0;
-                            if (import_game_data(import_path, legacy_export_path, imported_settings, imported_score)) {
-                                settings = imported_settings;
-                                save_settings(settings_path, settings);
-                                remove_file(legacy_settings_path);
-                                apply_settings_to_audio();
-                                apply_vsync_setting();
-                                if (imported_score > 0) {
-                                    save_best_score(scores_path, imported_score);
-                                    remove_file(legacy_scores_path);
-                                    remove_file(legacy_scores_path + ".lock");
-                                } else {
-                                    remove_file(scores_path);
-                                    remove_file(scores_path + ".lock");
-                                    remove_file(legacy_scores_path);
-                                    remove_file(legacy_scores_path + ".lock");
-                                }
-                                best_score = imported_score > 0 ? imported_score : 0;
-                                pending_best = 0;
-                                last_export_path = import_path;
-                                log_event("DATA imported from %s", import_path.c_str());
-                                show_info_popup("Import successful", "Imported from:\n" + import_path, false);
-                            } else {
-                                log_event("DATA import failed path=%s", import_path.c_str());
-                                show_info_popup("Import failed", "Could not read or parse file:\n" + import_path, true);
-                            }
+                            do_import_from_selected_path();
                         }
                     } else if (item >= 0 && item < SETTING_COUNT) {
                         stop_fps_input(true);
@@ -1757,7 +1804,7 @@ int run(int argc, char* argv[]) {
                     }
                 }
             } else if (event.type == SDL_MOUSEWHEEL) {
-                if (screen_state.screen == Screen::Settings && (screen_state.settings_export_popup || screen_state.settings_import_popup || screen_state.settings_info_popup)) {
+                if (screen_state.screen == Screen::Settings && (screen_state.settings_export_popup || screen_state.settings_import_popup || screen_state.settings_import_confirm_popup || screen_state.settings_info_popup)) {
                     // Модальное окно не прокручивает содержимое под ним.
                 } else if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup && event.wheel.y != 0) {
                     const int dir = event.wheel.y > 0 ? -1 : 1;
@@ -1837,6 +1884,17 @@ int run(int argc, char* argv[]) {
                     }
                     continue;
                 }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_import_confirm_popup) {
+                    if (sc == SDL_SCANCODE_ESCAPE) {
+                        close_import_confirm_popup();
+                        play_ui_click();
+                    } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                        close_import_confirm_popup();
+                        play_ui_click();
+                        do_import_from_selected_path();
+                    }
+                    continue;
+                }
                 if (screen_state.screen == Screen::Settings && screen_state.settings_import_popup) {
                     if (sc == SDL_SCANCODE_ESCAPE) {
                         close_import_popup();
@@ -1845,8 +1903,8 @@ int run(int argc, char* argv[]) {
                         if (screen_state.settings_import_path.empty()) {
                             screen_state.settings_import_error = "Path cannot be empty";
                         } else {
-                            screen_state.settings_confirm_action = 4;
                             close_import_popup();
+                            open_import_confirm_popup();
                             play_ui_click();
                         }
                     } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {

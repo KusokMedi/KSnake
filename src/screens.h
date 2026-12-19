@@ -134,6 +134,10 @@ struct ScreenState {
     int settings_import_hover = -1; // 0=cancel, 1=import
     SDL_Rect settings_import_cancel_rect = {0, 0, 0, 0};
     SDL_Rect settings_import_import_rect = {0, 0, 0, 0};
+    bool settings_import_confirm_popup = false;
+    int settings_import_confirm_hover = -1; // 0=no, 1=yes
+    SDL_Rect settings_import_confirm_yes = {0, 0, 0, 0};
+    SDL_Rect settings_import_confirm_no = {0, 0, 0, 0};
     bool settings_info_popup = false;
     std::string settings_info_title;
     std::string settings_info_message;
