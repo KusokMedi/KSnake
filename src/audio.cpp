@@ -226,13 +226,13 @@ bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error
     return true;
 }
 
-void Audio::play(SoundId id, bool replace_same, float pitch_mul, float gain_mul) {
+void Audio::play(SoundId id, bool replace_same, float pitch_mul, float gain_mul, bool force) {
     const int index = static_cast<int>(id);
     if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
         sounds_[index].pcm.empty()) {
         return;
     }
-    if (!ui_sounds_enabled_ &&
+    if (!force && !ui_sounds_enabled_ &&
         (id == SoundId::Hover || id == SoundId::Click || id == SoundId::Release)) {
         return;
     }

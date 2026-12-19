@@ -54,8 +54,10 @@ public:
 
     // replace_same: отключить уже играющие голоса этого же звука (для превью).
     // pitch_mul/gain_mul позволяют переиспользовать звук для "отжатия" и т.п.
+    // force=true позволяет проигрывать UI-звук даже при выключенных click sounds
+    // (например, превью громкости/питча в настройках).
     void play(SoundId id, bool replace_same = false, float pitch_mul = 1.0f,
-              float gain_mul = 1.0f);
+              float gain_mul = 1.0f, bool force = false);
 
 private:
     static constexpr int kMaxVoices = 64;
