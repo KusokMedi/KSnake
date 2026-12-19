@@ -1209,6 +1209,7 @@ int run(int argc, char* argv[]) {
                 // только ЛКМ: правый клик не должен жать оверлеи и подсказки
                 if (event.button.button != SDL_BUTTON_LEFT) continue;
                 SDL_Point pt{event.button.x, event.button.y};
+                screen_state.ui_mouse_captured = false;
                 if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
                     if (SDL_PointInRect(&pt, &screen_state.settings_export_cancel_rect)) {
                         close_export_popup();
@@ -1523,14 +1524,44 @@ int run(int argc, char* argv[]) {
                                           screen_state.settings_bar_drag ||
                                           screen_state.settings_data_scroll_drag ||
                                           screen_state.skins_bar_drag;
+                    SDL_Point pt{event.button.x, event.button.y};
+                    bool over_ui = screen_state.ui_mouse_captured || was_drag;
+                    if (!over_ui) {
+                        if (screen_state.screen == Screen::Menu) {
+                            MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
+                            for (int i = 0; i < MENU_COUNT; ++i) {
+                                if (SDL_PointInRect(&pt, &ml.buttons[i])) { over_ui = true; break; }
+                            }
+                        } else if (screen_state.screen == Screen::Skins) {
+                            over_ui = skins_at(screen_state, &pt) >= 0;
+                        } else if (screen_state.screen == Screen::Settings) {
+                            over_ui = settings_at(screen_state, &pt) >= 0;
+                        } else if (screen_state.screen == Screen::Credits) {
+                            SDL_Rect link_rects[CREDIT_LINK_COUNT];
+                            credit_link_rects(ui, ui.lay_w(), ui.lay_h(), link_rects);
+                            for (int i = 0; i < CREDIT_LINK_COUNT; ++i) {
+                                if (SDL_PointInRect(&pt, &link_rects[i])) { over_ui = true; break; }
+                            }
+                            if (!over_ui) over_ui = hint_at(screen_state, &pt, screen_state.screen) >= 0;
+                        } else if (screen_state.screen == Screen::Update) {
+                            over_ui = (screen_state.update_link_hit.w > 0 &&
+                                       SDL_PointInRect(&pt, &screen_state.update_link_hit)) ||
+                                      hint_at(screen_state, &pt, screen_state.screen) >= 0;
+                        } else if (screen_state.screen == Screen::Game) {
+                            over_ui = overlay_at(screen_state, &pt, screen_state.screen, paused,
+                                                 game_over_active, game_won_active) >= 0 ||
+                                      hint_at(screen_state, &pt, screen_state.screen) >= 0;
+                        } else if (screen_state.screen == Screen::ExitPrompt) {
+                            over_ui = hint_at(screen_state, &pt, screen_state.screen) >= 0;
+                        }
+                    }
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
                     screen_state.settings_data_scroll_drag = false;
                     screen_state.skins_bar_drag = false;
-                    // Звук отжатия для UI-кликов/перетаскиваний.
-                    if (screen_state.screen != Screen::Game || paused || game_over_active || game_won_active) {
-                        audio.play(SoundId::Release, false, 0.82f, 0.65f);
-                    } else if (was_drag) {
+                    screen_state.ui_mouse_captured = false;
+                    // Звук отжатия только при реальном UI-элементе (как звук нажатия).
+                    if (over_ui) {
                         audio.play(SoundId::Release, false, 0.82f, 0.65f);
                     }
                 }

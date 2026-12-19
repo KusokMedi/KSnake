@@ -165,6 +165,7 @@ struct ScreenState {
     bool skins_anim_valid = false;
     Uint32 skins_anim_last_ms = 0;
     int skins_wheel_accum = 0;
+    bool ui_mouse_captured = false;
 };
 
 // Данные кадра для отрисовки: ссылки на изменяемое состояние не хранятся,
