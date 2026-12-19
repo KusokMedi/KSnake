@@ -1655,20 +1655,7 @@ int run(int argc, char* argv[]) {
                             std::max(0, screen_state.settings_panel_scroll - dir * ui.px(32));
                     }
                 } else if (screen_state.screen == Screen::Skins && event.wheel.y != 0) {
-                    screen_state.skins_wheel_accum += event.wheel.y;
-                    const int threshold = 2; // меньше чувствительность: 1 скин за N тиков колеса
-                    while (screen_state.skins_wheel_accum >= threshold) {
-                        screen_state.skins_wheel_accum -= threshold;
-                        if (apply_skin_index(current_skin_index() - 1)) {
-                            audio.play(SoundId::Click);
-                        }
-                    }
-                    while (screen_state.skins_wheel_accum <= -threshold) {
-                        screen_state.skins_wheel_accum += threshold;
-                        if (apply_skin_index(current_skin_index() + 1)) {
-                            audio.play(SoundId::Click);
-                        }
-                    }
+                    // Скролл мышкой в меню скинов отключён.
                 }
             } else if (event.type == SDL_KEYDOWN) {
                 if (event.key.repeat) continue;
