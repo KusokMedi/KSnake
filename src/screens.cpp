@@ -906,7 +906,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int line_w = 0, line_h = 0;
     text_size(ui.small(), "Ag", line_w, line_h);
 
-    int pad = ui.px(24);
+    int pad = (win_h < ui.px(520)) ? ui.px(12) : ui.px(24);
     int title_gap = ui.px(14);
     int tab_h = ui.px(40);
     int tab_gap = ui.px(14);
@@ -922,8 +922,11 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     else if (st.settings_tab == SETTINGS_TAB_DATA) visible_rows = data_rows;
 
     // Фиксированный размер панели относительно окна (не прыгает при смене вкладки).
-    const int pw = std::max(1, std::min(ui.px(620), win_w - ui.px(16)));
-    const int ph = std::max(1, std::min(std::max(ui.px(360), static_cast<int>(win_h * 0.84)), win_h - ui.px(16)));
+    const int outer_margin = (win_h < ui.px(520)) ? ui.px(8) : ui.px(16);
+    const double h_ratio = (win_h < ui.px(520)) ? 0.96 : 0.84;
+    const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
+    const int ph = std::max(1, std::min(std::max(ui.px(300), static_cast<int>(win_h * h_ratio)),
+                                        win_h - outer_margin));
 
     // Подбираем высоту строки так, чтобы 4 базовых ряда заполняли пространство.
     const int base_rows = 4;
