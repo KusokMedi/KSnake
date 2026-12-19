@@ -1047,7 +1047,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             slot++;
             if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", slot_y(slot));
             slot++;
-            if (slot_visible(slot)) draw_red(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
+            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
             slot++;
         } else {
             const char* msg = "Delete score data? This cannot be undone.";
