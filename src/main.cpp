@@ -1754,6 +1754,7 @@ int run(int argc, char* argv[]) {
                             activate(sc - SDL_SCANCODE_1);
                             break;
                         case SDL_SCANCODE_ESCAPE:
+                            audio.play(SoundId::Click);
                             screen_state.screen = Screen::ExitPrompt;
                             break;
                         default:
@@ -1767,12 +1768,14 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Credits) {
                     if (!key_blocked(sc)) {
+                        audio.play(SoundId::Click);
                         screen_state.credit_hover = -1;
                         log_event("CREDITS key sc=%d to menu", static_cast<int>(sc));
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Update) {
                     if (!key_blocked(sc)) {
+                        audio.play(SoundId::Click);
                         screen_state.update_link_hover = -1;
                         screen_to_menu();
                     }
@@ -1786,13 +1789,16 @@ int run(int argc, char* argv[]) {
                             audio.play(SoundId::Click);
                         }
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
+                        audio.play(SoundId::Click);
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {
                     if (screen_state.settings_fps_input_active) {
                         if (sc == SDL_SCANCODE_ESCAPE) {
+                            audio.play(SoundId::Click);
                             stop_fps_input(false);
                         } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                            audio.play(SoundId::Click);
                             stop_fps_input(true);
                         } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
                             if (screen_state.settings_fps_input == u8"∞") {
@@ -1803,6 +1809,7 @@ int run(int argc, char* argv[]) {
                             }
                         }
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
+                        audio.play(SoundId::Click);
                         stop_fps_input(true);
                         screen_to_menu();
                     }
