@@ -1519,10 +1519,20 @@ int run(int argc, char* argv[]) {
                 }
             } else if (event.type == SDL_MOUSEBUTTONUP) {
                 if (event.button.button == SDL_BUTTON_LEFT) {
+                    const bool was_drag = screen_state.settings_drag >= 0 ||
+                                          screen_state.settings_bar_drag ||
+                                          screen_state.settings_data_scroll_drag ||
+                                          screen_state.skins_bar_drag;
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
                     screen_state.settings_data_scroll_drag = false;
                     screen_state.skins_bar_drag = false;
+                    // Звук отжатия для UI-кликов/перетаскиваний.
+                    if (screen_state.screen != Screen::Game || paused || game_over_active || game_won_active) {
+                        audio.play(SoundId::Release, false, 0.82f, 0.65f);
+                    } else if (was_drag) {
+                        audio.play(SoundId::Release, false, 0.82f, 0.65f);
+                    }
                 }
             } else if (event.type == SDL_TEXTINPUT) {
                 if (screen_state.screen == Screen::Settings &&

@@ -13,6 +13,7 @@ namespace {
 constexpr const char* SOUND_FILES[] = {
     "hover.wav",
     "click.wav",
+    "click.wav", // Release: тот же ассет, но играется с другим pitch/gain
 };
 static_assert(sizeof(SOUND_FILES) / sizeof(SOUND_FILES[0]) ==
                   static_cast<size_t>(SoundId::Count),
@@ -219,7 +220,7 @@ bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error
     return true;
 }
 
-void Audio::play(SoundId id, bool replace_same) {
+void Audio::play(SoundId id, bool replace_same, float pitch_mul, float gain_mul) {
     const int index = static_cast<int>(id);
     if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
         sounds_[index].pcm.empty()) {
@@ -274,8 +275,8 @@ void Audio::play(SoundId id, bool replace_same) {
     voice.active = true;
     voice.sound = &sounds_[index];
     voice.frame = 0.0;
-    voice.gain = gain;
-    voice.pitch = 1.0f + (unit * 2.0f - 1.0f) * variation;
+    voice.gain = gain * gain_mul;
+    voice.pitch = (1.0f + (unit * 2.0f - 1.0f) * variation) * pitch_mul;
     SDL_UnlockAudioDevice(device_);
 }
 

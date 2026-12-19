@@ -13,6 +13,7 @@ namespace ks {
 enum class SoundId {
     Hover,
     Click,
+    Release,
     Count,
 };
 
@@ -50,7 +51,9 @@ public:
     int pitch_percent() const { return pitch_percent_; }
 
     // replace_same: отключить уже играющие голоса этого же звука (для превью).
-    void play(SoundId id, bool replace_same = false);
+    // pitch_mul/gain_mul позволяют переиспользовать звук для "отжатия" и т.п.
+    void play(SoundId id, bool replace_same = false, float pitch_mul = 1.0f,
+              float gain_mul = 1.0f);
 
 private:
     static constexpr int kMaxVoices = 64;
