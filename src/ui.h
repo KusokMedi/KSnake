@@ -94,6 +94,9 @@ public:
     void draw_cell(int x, int y, uint8_t r, uint8_t g, uint8_t b);
     // Квад с цветом по углам (порядок: TL, TR, BR, BL) — плавный градиент клетки.
     void fill_quad(const QuadVertex corners[4]);
+    // Залитый треугольник (стрелки на экране скинов).
+    void fill_triangle(float x1, float y1, float x2, float y2, float x3, float y3,
+                       uint8_t r, uint8_t g, uint8_t b);
 
 private:
     struct CachedText {

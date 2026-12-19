@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Skins screen with six built-in presets (Classic, Neon, Sunset, Ocean, Berry,
+  Gold) that customize only the snake gradient and food color, showing live
+  mini-field previews in distance-scaled cards with arrow buttons, scrollbar,
+  mouse wheel and keyboard navigation; selection autosaves to `settings.json` and
+  is included in data export/import. Added an `Achievements` placeholder menu item
+  (`Coming soon..`).
 - Hover and click sound effects for on-screen buttons and links (main menu,
   pause/Game Over buttons, clickable hints, Credits links, Updates release button),
   mixed through SDL2 audio (no new libraries); overlapping repeats of the same

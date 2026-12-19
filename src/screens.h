@@ -5,6 +5,7 @@
 #include <string>
 
 #include "game.h"
+#include "skin.h"
 #include "ui.h"
 #include "update.h"
 
@@ -12,7 +13,7 @@ namespace ks {
 
 struct Settings;
 
-enum class Screen { Menu, Game, ExitPrompt, Credits, Update, Settings };
+enum class Screen { Menu, Game, ExitPrompt, Credits, Update, Settings, Skins };
 
 enum class HintAction { None, Restart, Continue, Menu, Confirm, Cancel };
 
@@ -26,11 +27,17 @@ constexpr const char* HINT_SEPARATOR = "  |  ";
 
 constexpr int MENU_PLAY = 0;
 constexpr int MENU_SKINS = 1;
-constexpr int MENU_SETTINGS = 2;
-constexpr int MENU_CREDITS = 3;
-constexpr int MENU_UPDATES = 4;
-constexpr int MENU_EXIT = 5;
-constexpr int MENU_COUNT = 6;
+constexpr int MENU_ACHIEVEMENTS = 2;
+constexpr int MENU_SETTINGS = 3;
+constexpr int MENU_CREDITS = 4;
+constexpr int MENU_UPDATES = 5;
+constexpr int MENU_EXIT = 6;
+constexpr int MENU_COUNT = 7;
+
+// Элементы экрана Skins, не являющиеся карточками скинов.
+constexpr int SKINS_ITEM_UP = 100;
+constexpr int SKINS_ITEM_DOWN = 101;
+constexpr int SKINS_ITEM_BACK = 102;
 
 // Вкладки и элементы экрана Settings.
 constexpr int SETTINGS_TAB_SOUND = 0;
@@ -144,6 +151,16 @@ struct ScreenState {
     SDL_Rect hint_rects[MAX_HINTS] = {};
     HintAction hint_actions[MAX_HINTS] = {};
     int hint_count = 0;
+    // Экран Skins: ховер, видимые (обрезанные областью списка) карточки,
+    // кнопки-стрелки, Back и геометрия полосы прокрутки.
+    int skins_hover = -1;
+    SDL_Rect skins_card_rects[SKIN_COUNT] = {};
+    SDL_Rect skins_up_rect = {0, 0, 0, 0};
+    SDL_Rect skins_down_rect = {0, 0, 0, 0};
+    SDL_Rect skins_back_rect = {0, 0, 0, 0};
+    bool skins_bar_drag = false;
+    SDL_Rect skins_bar_track = {0, 0, 0, 0};
+    SDL_Rect skins_bar_thumb = {0, 0, 0, 0};
 };
 
 // Данные кадра для отрисовки: ссылки на изменяемое состояние не хранятся,
@@ -185,6 +202,7 @@ int overlay_at(const ScreenState& st, const SDL_Point* pt, Screen screen, bool p
                bool game_over, bool won);
 void credit_link_rects(const Ui& ui, int win_w, int win_h, SDL_Rect rects[CREDIT_LINK_COUNT]);
 int settings_at(const ScreenState& st, const SDL_Point* pt);
+int skins_at(const ScreenState& st, const SDL_Point* pt);
 bool settings_is_slider(int item);
 int settings_slider_max(int item);
 bool settings_item_dimmed(const Settings& s, int item);

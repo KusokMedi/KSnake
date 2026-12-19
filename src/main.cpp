@@ -29,6 +29,7 @@
 #include "game.h"
 #include "screens.h"
 #include "settings.h"
+#include "skin.h"
 #include "storage.h"
 #include "ui.h"
 #include "update.h"
@@ -587,6 +588,22 @@ int run(int argc, char* argv[]) {
             }
         }
     };
+    auto current_skin_index = [&]() {
+        const int idx = skin_find_index(settings.skin);
+        return idx >= 0 ? idx : 0;
+    };
+    auto apply_skin_index = [&](int index) -> bool {
+        if (index < 0) index = 0;
+        if (index >= SKIN_COUNT) index = SKIN_COUNT - 1;
+        const std::string next = skin_at(index).id;
+        if (settings.skin == next) return false;
+        settings.skin = next;
+        // Скин меняет только цвета поля, поэтому звук/аудио-настройки не трогаем,
+        // но сохраняем через общий путь настроек.
+        settings_changed(false);
+        log_event("SKIN set %s", settings.skin.c_str());
+        return true;
+    };
     auto stop_fps_input = [&](bool commit) {
         if (!screen_state.settings_fps_input_active) return;
         if (commit && !screen_state.settings_fps_input.empty()) {
@@ -770,6 +787,8 @@ int run(int argc, char* argv[]) {
         screen_state.settings_export_popup = false;
         screen_state.settings_export_hover = -1;
         screen_state.settings_export_error.clear();
+        screen_state.skins_hover = -1;
+        screen_state.skins_bar_drag = false;
     };
 
     auto screen_to_menu = [&]() {
@@ -792,6 +811,8 @@ int run(int argc, char* argv[]) {
         screen_state.settings_fps_input_active = false;
         screen_state.settings_fps_input.clear();
         SDL_StopTextInput();
+        screen_state.skins_hover = -1;
+        screen_state.skins_bar_drag = false;
         screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
     };
@@ -846,6 +867,11 @@ int run(int argc, char* argv[]) {
             igt_ms = 0;
             move_acc = 0;
             screen_state.screen = Screen::Game;
+        } else if (index == MENU_SKINS) {
+            screen_state.screen = Screen::Skins;
+            screen_state.skins_hover = -1;
+            screen_state.skins_bar_drag = false;
+            log_event("SKINS open");
         } else if (index == MENU_SETTINGS) {
             screen_state.screen = Screen::Settings;
             screen_state.settings_hover = -1;
@@ -1016,6 +1042,7 @@ int run(int argc, char* argv[]) {
                            event.window.event == SDL_WINDOWEVENT_MINIMIZED) {
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
+                    screen_state.skins_bar_drag = false;
                     if (screen_state.screen == Screen::Game && !game_over_active &&
                         !game_won_active) {
                         paused = true;
@@ -1121,6 +1148,31 @@ int run(int argc, char* argv[]) {
                         }
                         screen_state.settings_hover = new_setting_hover;
                     }
+                } else if (screen_state.screen == Screen::Skins) {
+                    if (screen_state.skins_bar_drag) {
+                        if (event.motion.state & SDL_BUTTON_LMASK) {
+                            const SDL_Rect& track = screen_state.skins_bar_track;
+                            if (track.h > 0) {
+                                int rel = event.motion.y - track.y;
+                                if (rel < 0) rel = 0;
+                                if (rel >= track.h) rel = track.h - 1;
+                                const int idx =
+                                    static_cast<int>(static_cast<long long>(rel) * SKIN_COUNT / track.h);
+                                if (apply_skin_index(idx)) audio.play(SoundId::Hover);
+                            }
+                        } else {
+                            screen_state.skins_bar_drag = false;
+                        }
+                    }
+                    const int new_skin_hover = skins_at(screen_state, &pt);
+                    const bool on_selected =
+                        new_skin_hover >= 0 && new_skin_hover < SKIN_COUNT &&
+                        new_skin_hover == current_skin_index();
+                    if (new_skin_hover >= 0 && new_skin_hover != screen_state.skins_hover &&
+                        !on_selected) {
+                        audio.play(SoundId::Hover);
+                    }
+                    screen_state.skins_hover = new_skin_hover;
                 } else if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
                     int new_menu_hover = -1;
@@ -1224,6 +1276,37 @@ int run(int argc, char* argv[]) {
                     } else {
                         int idx = hint_at(screen_state, &pt, screen_state.screen);
                         if (idx >= 0) run_hint(screen_state.hint_actions[idx]);
+                    }
+                } else if (screen_state.screen == Screen::Skins) {
+                    if (screen_state.skins_bar_track.w > 0 &&
+                        SDL_PointInRect(&pt, &screen_state.skins_bar_track)) {
+                        const SDL_Rect& track = screen_state.skins_bar_track;
+                        const SDL_Rect& thumb = screen_state.skins_bar_thumb;
+                        if (!SDL_PointInRect(&pt, &thumb)) {
+                            int rel = pt.y - track.y;
+                            if (rel < 0) rel = 0;
+                            if (rel >= track.h) rel = track.h - 1;
+                            const int idx =
+                                static_cast<int>(static_cast<long long>(rel) * SKIN_COUNT / track.h);
+                            apply_skin_index(idx);
+                        }
+                        screen_state.skins_bar_drag = true;
+                        audio.play(SoundId::Click);
+                        continue;
+                    }
+                    const int item = skins_at(screen_state, &pt);
+                    if (item >= 0 && item < SKIN_COUNT) {
+                        apply_skin_index(item);
+                        audio.play(SoundId::Click);
+                    } else if (item == SKINS_ITEM_UP) {
+                        apply_skin_index(current_skin_index() - 1);
+                        audio.play(SoundId::Click);
+                    } else if (item == SKINS_ITEM_DOWN) {
+                        apply_skin_index(current_skin_index() + 1);
+                        audio.play(SoundId::Click);
+                    } else if (item == SKINS_ITEM_BACK) {
+                        audio.play(SoundId::Click);
+                        screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
@@ -1466,6 +1549,7 @@ int run(int argc, char* argv[]) {
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
                     screen_state.settings_data_scroll_drag = false;
+                    screen_state.skins_bar_drag = false;
                 }
             } else if (event.type == SDL_TEXTINPUT) {
                 if (screen_state.screen == Screen::Settings &&
@@ -1544,6 +1628,11 @@ int run(int argc, char* argv[]) {
                     } else {
                         screen_state.settings_panel_scroll =
                             std::max(0, screen_state.settings_panel_scroll - dir * ui.px(32));
+                    }
+                } else if (screen_state.screen == Screen::Skins && event.wheel.y != 0) {
+                    const int dir = event.wheel.y > 0 ? -1 : 1;
+                    if (apply_skin_index(current_skin_index() + dir)) {
+                        audio.play(SoundId::Click);
                     }
                 }
             } else if (event.type == SDL_KEYDOWN) {
@@ -1627,6 +1716,7 @@ int run(int argc, char* argv[]) {
                         case SDL_SCANCODE_4:
                         case SDL_SCANCODE_5:
                         case SDL_SCANCODE_6:
+                        case SDL_SCANCODE_7:
                             activate(sc - SDL_SCANCODE_1);
                             break;
                         case SDL_SCANCODE_ESCAPE:
@@ -1650,6 +1740,18 @@ int run(int argc, char* argv[]) {
                 } else if (screen_state.screen == Screen::Update) {
                     if (!key_blocked(sc)) {
                         screen_state.update_link_hover = -1;
+                        screen_to_menu();
+                    }
+                } else if (screen_state.screen == Screen::Skins) {
+                    if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_LEFT) {
+                        if (apply_skin_index(current_skin_index() - 1)) {
+                            audio.play(SoundId::Click);
+                        }
+                    } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_RIGHT) {
+                        if (apply_skin_index(current_skin_index() + 1)) {
+                            audio.play(SoundId::Click);
+                        }
+                    } else if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {

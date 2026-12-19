@@ -38,6 +38,15 @@ Read this in [Русский](README_RU.md).
   and can delete score/settings/all data (with confirmation). Changes apply and autosave
   immediately. Change sliders/toggles by click, drag or the mouse wheel; `Esc` or the
   `Back` button returns to the menu
+- Skins screen (opened from `Skins` in the main menu): six built-in presets
+  (`Classic`, `Neon`, `Sunset`, `Ocean`, `Berry`, `Gold`) change the snake gradient and
+  food color only; the field, eyes, layout and UI stay the same. Cards scale with
+  distance from the selected one and show a live mini-field preview. Select a card with
+  click, the up/down arrow buttons, keyboard arrows or mouse wheel; the scrollbar
+  reflects the selection and can be clicked/dragged. Changes apply and save immediately
+  in `settings.json` (and are included in data export/import); `Esc` or `Back` returns
+  to the menu
+- `Achievements` main-menu entry is a placeholder and currently shows `Coming soon..`
 - Pause with `Esc`, resume with `Space`, exit to menu with `Esc` again
 - Game Over screen with stats (New Score, Time, Best); filling the whole board ends the
   run with `You Won!`
@@ -81,8 +90,12 @@ so both screens are fully usable with the mouse.
 Every other on-screen hint (`Enter to exit`, `Any key to return`, ...) is clickable
 as well: hover to highlight it, click to run that action.
 
-The main menu supports both arrow keys + `Enter` and mouse. Menu items are also reachable with `1`-`6`.
-`Skins` is a placeholder and currently shows `Coming soon..`.
+The main menu supports both arrow keys + `Enter` and mouse. Menu items are also reachable with `1`-`7`.
+`Achievements` is a placeholder and currently shows `Coming soon..`.
+`Skins` opens its own screen: click a card, use the up/down arrow buttons, keyboard
+arrows or the mouse wheel, or click/drag the scrollbar; the chosen preset applies and
+is saved to `settings.json` immediately, and `Esc` or the `Back` button returns to the
+menu.
 `Settings` opens its own screen: click a slider or drag it, use the mouse wheel over a row,
 or click a toggle to switch it. Every change previews the click sound immediately and is
 saved to `settings.json`; `Esc` or the `Back` button returns to the menu.
@@ -163,7 +176,8 @@ KSnake/
 │   ├── game.h/.cpp      # snake logic: field, turns, step, collisions (no SDL)
 │   ├── audio.h/.cpp     # SDL2 audio mixer and WAV sound effects
 │   ├── ui.h/.cpp        # fonts, UI scale, layout, drawing primitives, text cache
-│   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, settings, updates
+│   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, settings, skins, updates
+│   ├── skin.h/.cpp      # built-in skin palettes, IDs and snake gradient
 │   ├── settings.h/.cpp  # settings.json load/save and validation
 │   ├── data_io.h/.cpp   # JSON export/import and Data tab data view
 │   ├── update.h/.cpp    # update check: cache, background thread, GitHub API

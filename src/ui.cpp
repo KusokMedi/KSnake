@@ -278,6 +278,17 @@ void Ui::fill_quad(const QuadVertex corners[4]) {
     SDL_RenderGeometry(renderer_, nullptr, v, 4, kIdx, 6);
 }
 
+void Ui::fill_triangle(float x1, float y1, float x2, float y2, float x3, float y3,
+                       uint8_t r, uint8_t g, uint8_t b) {
+    const SDL_Color color{r, g, b, 255};
+    SDL_Vertex v[3] = {
+        {x1, y1, color, 0.0f, 0.0f},
+        {x2, y2, color, 0.0f, 0.0f},
+        {x3, y3, color, 0.0f, 0.0f},
+    };
+    SDL_RenderGeometry(renderer_, nullptr, v, 3, nullptr, 0);
+}
+
 std::string Ui::ellipsize(TTF_Font* font, const std::string& text, int max_w) const {
     if (max_w <= 0 || !font) return text;
     int tw = 0, th = 0;
