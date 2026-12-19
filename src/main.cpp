@@ -1168,13 +1168,14 @@ int run(int argc, char* argv[]) {
                     screen_state.skins_bar_drag = false;
                     if (screen_state.skins_drag && (event.motion.state & SDL_BUTTON_LMASK)) {
                         const int dy = screen_state.skins_drag_start_y - event.motion.y;
-                        const int threshold = ui.px(28);
-                        if (std::abs(dy) > ui.px(8)) screen_state.skins_drag_moved = true;
-                        const int steps = dy / std::max(1, threshold);
-                        const int target = std::clamp(screen_state.skins_drag_start_index + steps, 0, SKIN_COUNT - 1);
-                        if (target != current_skin_index()) {
-                            apply_skin_index(target);
-                        }
+                        if (std::abs(dy) > ui.px(6)) screen_state.skins_drag_moved = true;
+                        // Низкая чувствительность: тянуть можно частично, snap будет на отпускании.
+                        const float sensitivity = 1.0f / static_cast<float>(std::max(1, ui.px(180)));
+                        const float target = static_cast<float>(screen_state.skins_drag_start_index) +
+                                             static_cast<float>(dy) * sensitivity;
+                        screen_state.skins_anim_index =
+                            std::clamp(target, 0.0f, static_cast<float>(SKIN_COUNT - 1));
+                        screen_state.skins_anim_valid = true;
                     } else {
                         screen_state.skins_drag = false;
                     }
@@ -1333,7 +1334,8 @@ int run(int argc, char* argv[]) {
                         screen_state.skins_drag = true;
                         screen_state.skins_drag_moved = false;
                         screen_state.skins_drag_start_y = event.button.y;
-                        screen_state.skins_drag_start_index = current_skin_index();
+                        screen_state.skins_drag_start_index = std::clamp(
+                            static_cast<int>(std::lround(screen_state.skins_anim_index)), 0, SKIN_COUNT - 1);
                         screen_state.skins_press_index = item;
                     } else if (item == SKINS_ITEM_UP) {
                         apply_skin_index(current_skin_index() - 1);
@@ -1592,10 +1594,17 @@ int run(int argc, char* argv[]) {
                                           screen_state.skins_bar_drag ||
                                           (screen_state.skins_drag && screen_state.skins_drag_moved);
                     const bool had_press = screen_state.ui_mouse_captured || was_drag || screen_state.skins_drag;
-                    if (screen_state.skins_drag && !screen_state.skins_drag_moved &&
-                        screen_state.skins_press_index >= 0 && screen_state.skins_press_index < SKIN_COUNT) {
-                        apply_skin_index(screen_state.skins_press_index);
-                        audio.play(SoundId::Click);
+                    if (screen_state.skins_drag) {
+                        if (!screen_state.skins_drag_moved &&
+                            screen_state.skins_press_index >= 0 && screen_state.skins_press_index < SKIN_COUNT) {
+                            apply_skin_index(screen_state.skins_press_index);
+                            audio.play(SoundId::Click);
+                        } else if (screen_state.skins_drag_moved) {
+                            const int nearest = std::clamp(
+                                static_cast<int>(std::lround(screen_state.skins_anim_index)),
+                                0, SKIN_COUNT - 1);
+                            apply_skin_index(nearest);
+                        }
                     }
                     screen_state.settings_drag = -1;
                     screen_state.settings_bar_drag = false;
