@@ -27,17 +27,15 @@ Read this in [Русский](README_RU.md).
   Kenney, played through SDL2 audio; without an audio device or sound files the
   game runs silently)
 - Settings screen (Sound/Video/Data tabs): master volume 0–100% in 1% steps, mute,
-  pitch variation on/off and range 0–15%, fullscreen-on-start, VSync, SCFL
+  pitch variation on/off and range 0–15%, click sounds, fullscreen-on-start, VSync, SCFL
   (Set Custom Fps Limit, 10–10000 or Inf; VSync and SCFL are mutually exclusive and one
   must stay enabled), an optional FPS counter in the top-left corner (off by default),
   and hiding the mouse cursor during active gameplay (on by default; the cursor returns
   on pause, Game Over and outside the game); Data tab shows all stored game data, exports
-  data through a system save dialog so the destination can be chosen (defaulting to `KSnake-data-export.json` in
-  your home directory; when no system dialog is available, an in-game path field is shown),
-  imports the readable JSON export from `KSnake-data-export.json` in your home directory,
+  data through a system save dialog (default name `KSnake-data-YYYY-MM-DD_HH-MM-SS.json`; when no system dialog is available, an in-game path field is shown),
+  imports data through a system open dialog with a separate confirmation screen before replacing current data (import accepts the exported file and legacy plain JSON),
   and can delete score/settings/all data (with confirmation). Changes apply and autosave
-  immediately. Change sliders/toggles by click, drag or the mouse wheel; `Esc` or the
-  `Back` button returns to the menu
+  immediately. Change sliders/toggles by click or drag; `Esc` or the `Back` button returns to the menu
 - Skins screen (opened from `Skins` in the main menu): six built-in presets
   (`Classic`, `Neon`, `Sunset`, `Ocean`, `Berry`, `Gold`) change the snake gradient and
   food color only; the field, eyes, layout and UI stay the same. Cards scale with
@@ -91,8 +89,8 @@ as well: hover to highlight it, click to run that action.
 
 The main menu supports both arrow keys + `Enter` and mouse. Menu items are also reachable with `1`-`7`.
 `Achievements` is a placeholder and currently shows `Coming soon..`.
-`Skins` opens its own screen: click a card, use the up/down arrow buttons, keyboard
-arrows or the mouse wheel; the chosen preset applies and
+`Skins` opens its own screen: click a card, use the up/down arrow buttons, or keyboard
+arrows; the chosen preset applies and
 is saved to `settings.json` immediately, and `Esc` or the `Back` button returns to the
 menu.
 `Settings` opens its own screen: click a slider or drag it, use the mouse wheel over a row,
