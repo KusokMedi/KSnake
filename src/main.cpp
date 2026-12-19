@@ -789,6 +789,7 @@ int run(int argc, char* argv[]) {
         screen_state.settings_export_error.clear();
         screen_state.skins_hover = -1;
         screen_state.skins_bar_drag = false;
+        screen_state.skins_wheel_accum = 0;
     };
 
     auto screen_to_menu = [&]() {
@@ -813,6 +814,7 @@ int run(int argc, char* argv[]) {
         SDL_StopTextInput();
         screen_state.skins_hover = -1;
         screen_state.skins_bar_drag = false;
+        screen_state.skins_wheel_accum = 0;
         screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
     };
@@ -871,6 +873,7 @@ int run(int argc, char* argv[]) {
             screen_state.screen = Screen::Skins;
             screen_state.skins_hover = -1;
             screen_state.skins_bar_drag = false;
+            screen_state.skins_wheel_accum = 0;
             log_event("SKINS open");
         } else if (index == MENU_SETTINGS) {
             screen_state.screen = Screen::Settings;
@@ -1600,9 +1603,19 @@ int run(int argc, char* argv[]) {
                             std::max(0, screen_state.settings_panel_scroll - dir * ui.px(32));
                     }
                 } else if (screen_state.screen == Screen::Skins && event.wheel.y != 0) {
-                    const int dir = event.wheel.y > 0 ? -1 : 1;
-                    if (apply_skin_index(current_skin_index() + dir)) {
-                        audio.play(SoundId::Click);
+                    screen_state.skins_wheel_accum += event.wheel.y;
+                    const int threshold = 2; // меньше чувствительность: 1 скин за N тиков колеса
+                    while (screen_state.skins_wheel_accum >= threshold) {
+                        screen_state.skins_wheel_accum -= threshold;
+                        if (apply_skin_index(current_skin_index() - 1)) {
+                            audio.play(SoundId::Click);
+                        }
+                    }
+                    while (screen_state.skins_wheel_accum <= -threshold) {
+                        screen_state.skins_wheel_accum += threshold;
+                        if (apply_skin_index(current_skin_index() + 1)) {
+                            audio.play(SoundId::Click);
+                        }
                     }
                 }
             } else if (event.type == SDL_KEYDOWN) {

@@ -164,6 +164,7 @@ struct ScreenState {
     float skins_anim_index = 0.0f;
     bool skins_anim_valid = false;
     Uint32 skins_anim_last_ms = 0;
+    int skins_wheel_accum = 0;
 };
 
 // Данные кадра для отрисовки: ссылки на изменяемое состояние не хранятся,
