@@ -320,6 +320,18 @@ int run(int argc, char* argv[]) {
         log_event("RENDERER driver=%s vsync=%d", rinfo.name, vsync_active ? 1 : 0);
     }
 
+    // Реальный VSync возможен только у ускоренного рендерера: software-рендерер
+    // принимает флаг SDL_RenderSetVSync, но кадры по vblank не синхронизирует.
+    auto refresh_vsync_active = [&]() {
+        SDL_RendererInfo info;
+        if (SDL_GetRendererInfo(renderer, &info) == 0) {
+            vsync_active = (info.flags & SDL_RENDERER_PRESENTVSYNC) != 0 &&
+                           (info.flags & SDL_RENDERER_ACCELERATED) != 0;
+        } else {
+            vsync_active = false;
+        }
+    };
+
     // Частота текущего монитора. С VSync темп кадров задаёт сам SDL_RenderPresent
     // (блокировка на vblank), а без VSync по этой частоте ограничиваем цикл, чтобы
     // он не крутился на 100% CPU. Если частота недоступна, берём FPS как запасную.
@@ -335,16 +347,10 @@ int run(int argc, char* argv[]) {
     // Применяем настройку VSync из settings.json (по умолчанию включён).
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (settings.vsync != vsync_active) {
-        if (SDL_RenderSetVSync(renderer, settings.vsync ? 1 : 0) == 0) {
-            vsync_active = settings.vsync;
-        } else {
+        if (SDL_RenderSetVSync(renderer, settings.vsync ? 1 : 0) != 0) {
             log_event("VSYNC set failed: %s", SDL_GetError());
-            SDL_RendererInfo rinfo2;
-            if (SDL_GetRendererInfo(renderer, &rinfo2) == 0) {
-                vsync_active = (rinfo2.flags & SDL_RENDERER_PRESENTVSYNC) != 0 &&
-                               (rinfo2.flags & SDL_RENDERER_ACCELERATED) != 0;
-            }
         }
+        refresh_vsync_active();
     }
 #else
     (void)settings;
@@ -545,16 +551,10 @@ int run(int argc, char* argv[]) {
     auto apply_vsync_setting = [&]() {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
         const int want = settings.vsync ? 1 : 0;
-        if (SDL_RenderSetVSync(renderer, want) == 0) {
-            vsync_active = want != 0;
-        } else {
-            SDL_RendererInfo rinfo2;
-            if (SDL_GetRendererInfo(renderer, &rinfo2) == 0) {
-                vsync_active = (rinfo2.flags & SDL_RENDERER_PRESENTVSYNC) != 0 &&
-                               (rinfo2.flags & SDL_RENDERER_ACCELERATED) != 0;
-            }
+        if (SDL_RenderSetVSync(renderer, want) != 0) {
             log_event("VSYNC set failed: %s", SDL_GetError());
         }
+        refresh_vsync_active();
 #else
         // SDL_RenderSetVSync недоступен в старом SDL2: оставляем режим запуска.
         (void)renderer;
@@ -884,6 +884,9 @@ int run(int argc, char* argv[]) {
     int fps_display = 0;
     double fps_accum_ms = 0.0;
     int fps_accum_frames = 0;
+    double limiter_deadline_ms = 0.0;
+    bool limiter_active_prev = false;
+    int limiter_cap_hz_prev = 0;
     auto draw_frame = [&]() {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -1743,21 +1746,57 @@ int run(int argc, char* argv[]) {
         // задержку ввода, а на высокой частоте жёстко упирал цикл в 60 FPS.
         // Поэтому лимитируем кадры только когда VSync недоступен (software/dummy
         // renderer). При включённом SCFL используем пользовательский лимит FPS.
-        if (!vsync_active) {
-            const bool unlimited = settings.fps_unlock &&
-                                   settings.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED;
-            if (!unlimited) {
-                const int cap_hz = settings.fps_unlock
-                                       ? std::clamp(settings.fps_limit, SETTINGS_FPS_LIMIT_MIN,
-                                                    SETTINGS_FPS_LIMIT_MAX)
-                                       : target_hz;
-                const double target_frame_ms =
-                    1000.0 / static_cast<double>(std::max(1, cap_hz));
-                const double spent_ms = now_ms() - frame_begin;
-                if (spent_ms < target_frame_ms) {
-                    SDL_Delay(static_cast<Uint32>(target_frame_ms - spent_ms + 0.5));
+        const bool unlimited = settings.fps_unlock &&
+                               settings.fps_limit == SETTINGS_FPS_LIMIT_UNLIMITED;
+        const bool use_limiter = !vsync_active && !unlimited;
+        if (use_limiter) {
+            const int cap_hz = settings.fps_unlock
+                                   ? std::clamp(settings.fps_limit, SETTINGS_FPS_LIMIT_MIN,
+                                                SETTINGS_FPS_LIMIT_MAX)
+                                   : target_hz;
+            const int safe_hz = std::max(1, cap_hz);
+            const double period_ms = 1000.0 / static_cast<double>(safe_hz);
+            // Абсолютная сетка дедлайнов: пересыпание отдельного SDL_Delay не
+            // копится, а следующий кадр дожидается на ту же сетку (или чуть
+            // короче, если предыдущий проснулся поздно). При смене лимита или
+            // переходе VSync/SCFL сетка начинается заново от текущего кадра.
+            if (!limiter_active_prev || limiter_cap_hz_prev != safe_hz) {
+                limiter_deadline_ms = frame_begin + period_ms;
+                limiter_cap_hz_prev = safe_hz;
+            } else {
+                limiter_deadline_ms += period_ms;
+            }
+            limiter_active_prev = true;
+
+            const double now_after = now_ms();
+            // Кадр не успел за период (тяжёлый кадр/пауза): не копим долг и не
+            // догоняем его серией мгновенных кадров.
+            if (now_after - limiter_deadline_ms > period_ms) {
+                limiter_deadline_ms = now_after;
+            }
+
+            // Последний ~1 мс добираем без сна: SDL_Delay на разрешении 1 мс
+            // пересыпал и на 120 FPS стабильно давал только 110-117 кадров.
+#ifdef _WIN32
+            constexpr double kSpinMarginMs = 2.0;
+#else
+            constexpr double kSpinMarginMs = 1.0;
+#endif
+            for (;;) {
+                const double remaining = limiter_deadline_ms - now_ms();
+                if (remaining <= 0.0) break;
+                if (remaining > kSpinMarginMs) {
+                    // Округляем вниз: остаток доберём точным ожиданием.
+                    SDL_Delay(static_cast<Uint32>(remaining - kSpinMarginMs));
+                } else {
+                    while (now_ms() < limiter_deadline_ms) {
+                    }
+                    break;
                 }
             }
+        } else {
+            limiter_active_prev = false;
+            limiter_cap_hz_prev = 0;
         }
     }
 
