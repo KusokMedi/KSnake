@@ -907,13 +907,13 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     text_size(ui.small(), "Ag", line_w, line_h);
 
     const bool small_h = win_h < ui.px(560);
-    int pad = small_h ? ui.px(8) : ui.px(24);
-    int title_gap = small_h ? ui.px(6) : ui.px(14);
-    int tab_h = small_h ? ui.px(30) : ui.px(40);
-    int tab_gap = small_h ? ui.px(6) : ui.px(14);
-    int row_gap = small_h ? ui.px(4) : ui.px(10);
-    int back_gap = small_h ? ui.px(6) : ui.px(18);
-    int back_h = small_h ? ui.px(34) : ui.px(48);
+    int pad = ui.px(24);
+    int title_gap = ui.px(14);
+    int tab_h = ui.px(40);
+    int tab_gap = ui.px(14);
+    int row_gap = ui.px(10);
+    int back_gap = ui.px(18);
+    int back_h = ui.px(48);
 
     const int sound_rows = 4;
     const int video_rows = 4;
