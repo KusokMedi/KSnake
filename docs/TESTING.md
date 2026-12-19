@@ -106,7 +106,7 @@ tests/build/unit_filedialog
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_skin` 35/0, `unit_settings` 53/0, `unit_data_io` 29/0, `unit_util` 165/0,
+`unit_skin` 35/0, `unit_settings` 54/0, `unit_data_io` 30/0, `unit_util` 165/0,
 `unit_update` 84/0, `unit_filedialog` 12/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food

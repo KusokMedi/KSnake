@@ -566,6 +566,7 @@ int run(int argc, char* argv[]) {
         audio.set_muted(settings.muted);
         audio.set_pitch_enabled(settings.pitch_enabled);
         audio.set_pitch_percent(settings.pitch_percent);
+        audio.set_ui_sounds_enabled(settings.click_sounds);
     };
     auto persist_settings = [&]() {
         if (save_settings(settings_path, settings)) return;
@@ -699,6 +700,8 @@ int run(int argc, char* argv[]) {
             settings.muted = !settings.muted;
         } else if (item == SETTING_PITCH_ENABLED) {
             settings.pitch_enabled = !settings.pitch_enabled;
+        } else if (item == SETTING_CLICK_SOUNDS) {
+            settings.click_sounds = !settings.click_sounds;
         } else if (item == SETTING_FULLSCREEN) {
             settings.fullscreen_on_start = !settings.fullscreen_on_start;
         } else if (item == SETTING_SHOW_FPS) {
@@ -1503,6 +1506,7 @@ int run(int argc, char* argv[]) {
                                 }
                             }
                         } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
+                                   item == SETTING_CLICK_SOUNDS ||
                                    item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
                                    item == SETTING_HIDE_CURSOR || item == SETTING_VSYNC ||
                                    item == SETTING_FPS_UNLOCK) {
@@ -1635,6 +1639,7 @@ int run(int argc, char* argv[]) {
                             settings_changed(true);
                         }
                     } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
+                               item == SETTING_CLICK_SOUNDS ||
                                item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
                                item == SETTING_HIDE_CURSOR || item == SETTING_VSYNC ||
                                item == SETTING_FPS_UNLOCK) {

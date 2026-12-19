@@ -1118,11 +1118,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             RowKind kind;
             const char* help;
         };
-        const RowDef sound_rows_def[4] = {
+        const RowDef sound_rows_def[5] = {
             {SETTING_VOLUME, "Volume", RowKind::Slider, nullptr},
+            {SETTING_PITCH_RANGE, "Pitch range", RowKind::Slider, nullptr},
             {SETTING_MUTE, "Mute", RowKind::Toggle, nullptr},
             {SETTING_PITCH_ENABLED, "Pitch variation", RowKind::Toggle, nullptr},
-            {SETTING_PITCH_RANGE, "Pitch range", RowKind::Slider, nullptr},
+            {SETTING_CLICK_SOUNDS, "Click sounds", RowKind::Toggle, nullptr},
         };
         const RowDef video_rows_def[6] = {
             {SETTING_VSYNC, "VSync", RowKind::Toggle, nullptr},
@@ -1134,7 +1135,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         };
         const bool sound_tab = st.settings_tab == SETTINGS_TAB_SOUND;
         const RowDef* rows = sound_tab ? sound_rows_def : video_rows_def;
-        const int row_count = sound_tab ? 4 : 6;
+        const int row_count = sound_tab ? 5 : 6;
 
         auto item_value = [&](int id) -> int {
             if (id == SETTING_VOLUME) return s.volume;
@@ -1145,6 +1146,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         auto item_on = [&](int id) -> bool {
             if (id == SETTING_MUTE) return s.muted;
             if (id == SETTING_PITCH_ENABLED) return s.pitch_enabled;
+            if (id == SETTING_CLICK_SOUNDS) return s.click_sounds;
             if (id == SETTING_VSYNC) return s.vsync;
             if (id == SETTING_FPS_UNLOCK) return s.fps_unlock;
             if (id == SETTING_SHOW_FPS) return s.show_fps;

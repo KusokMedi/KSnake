@@ -23,6 +23,7 @@ struct Settings {
     bool muted = false;
     bool pitch_enabled = true;
     int pitch_percent = SETTINGS_PITCH_DEFAULT;
+    bool click_sounds = true;
     bool fullscreen_on_start = false;
     bool show_fps = false;
     bool hide_cursor = true;

@@ -167,6 +167,12 @@ void Audio::set_pitch_percent(int percent) {
     if (device_ != 0) SDL_UnlockAudioDevice(device_);
 }
 
+void Audio::set_ui_sounds_enabled(bool enabled) {
+    if (device_ != 0) SDL_LockAudioDevice(device_);
+    ui_sounds_enabled_ = enabled;
+    if (device_ != 0) SDL_UnlockAudioDevice(device_);
+}
+
 bool Audio::load_sound(Sound& sound, const std::string& file, std::string& error) {
     SDL_AudioSpec spec{};
     Uint8* buf = nullptr;
@@ -224,6 +230,10 @@ void Audio::play(SoundId id, bool replace_same, float pitch_mul, float gain_mul)
     const int index = static_cast<int>(id);
     if (device_ == 0 || index < 0 || index >= static_cast<int>(SoundId::Count) ||
         sounds_[index].pcm.empty()) {
+        return;
+    }
+    if (!ui_sounds_enabled_ &&
+        (id == SoundId::Hover || id == SoundId::Click || id == SoundId::Release)) {
         return;
     }
 

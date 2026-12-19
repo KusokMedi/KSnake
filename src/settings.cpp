@@ -80,6 +80,8 @@ static bool parse_settings_json(const std::string& body, Settings& out, bool& co
         if (read_bool_field(j, "pitch_enabled", b)) s.pitch_enabled = b;
         v = s.pitch_percent;
         if (read_int_field(j, "pitch_percent", v)) s.pitch_percent = v;
+        b = s.click_sounds;
+        if (read_bool_field(j, "click_sounds", b)) s.click_sounds = b;
         b = s.fullscreen_on_start;
         if (read_bool_field(j, "fullscreen_on_start", b)) s.fullscreen_on_start = b;
         b = s.show_fps;
@@ -140,6 +142,7 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["muted"] = s.muted;
     j["pitch_enabled"] = s.pitch_enabled;
     j["pitch_percent"] = s.pitch_percent;
+    j["click_sounds"] = s.click_sounds;
     j["fullscreen_on_start"] = s.fullscreen_on_start;
     j["show_fps"] = s.show_fps;
     j["hide_cursor"] = s.hide_cursor;

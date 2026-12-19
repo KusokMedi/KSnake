@@ -23,6 +23,7 @@ bool export_game_data(const std::string& export_path, const Settings& settings, 
         {"muted", settings.muted},
         {"pitch_enabled", settings.pitch_enabled},
         {"pitch_percent", settings.pitch_percent},
+        {"click_sounds", settings.click_sounds},
         {"fullscreen_on_start", settings.fullscreen_on_start},
         {"show_fps", settings.show_fps},
         {"hide_cursor", settings.hide_cursor},
@@ -71,6 +72,7 @@ bool import_game_data(const std::string& export_path, const std::string& legacy_
         get_bool("muted", ns.muted);
         get_bool("pitch_enabled", ns.pitch_enabled);
         get_int("pitch_percent", ns.pitch_percent);
+        get_bool("click_sounds", ns.click_sounds);
         get_bool("fullscreen_on_start", ns.fullscreen_on_start);
         get_bool("show_fps", ns.show_fps);
         get_bool("hide_cursor", ns.hide_cursor);

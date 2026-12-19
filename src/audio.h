@@ -45,10 +45,12 @@ public:
     void set_muted(bool muted);
     void set_pitch_enabled(bool enabled);
     void set_pitch_percent(int percent);
+    void set_ui_sounds_enabled(bool enabled);
     int volume_percent() const { return volume_percent_; }
     bool muted() const { return muted_; }
     bool pitch_enabled() const { return pitch_enabled_; }
     int pitch_percent() const { return pitch_percent_; }
+    bool ui_sounds_enabled() const { return ui_sounds_enabled_; }
 
     // replace_same: отключить уже играющие голоса этого же звука (для превью).
     // pitch_mul/gain_mul позволяют переиспользовать звук для "отжатия" и т.п.
@@ -90,6 +92,7 @@ private:
     bool muted_ = false;
     bool pitch_enabled_ = true;
     int pitch_percent_ = 6;
+    bool ui_sounds_enabled_ = true;
     float master_gain_ = 1.0f;
     int loaded_count_ = 0;
     bool audio_subsystem_ = false;

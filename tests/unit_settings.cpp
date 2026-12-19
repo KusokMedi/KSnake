@@ -33,6 +33,7 @@ void test_defaults() {
     check(s.pitch_enabled, "default pitch variation is enabled");
     check(s.pitch_percent == SETTINGS_PITCH_DEFAULT && s.pitch_percent == 6,
           "default pitch range is 6%");
+    check(s.click_sounds, "default click sounds is on");
     check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
     check(!s.show_fps, "default show_fps is off");
     check(s.hide_cursor, "default hide_cursor is on");
@@ -88,6 +89,7 @@ void test_missing() {
     check(!r.loaded && !r.corrupt, "missing file is not loaded and not corrupt");
     check(r.settings.volume == 75 && !r.settings.muted &&
               r.settings.pitch_enabled && r.settings.pitch_percent == 6 &&
+              r.settings.click_sounds &&
               !r.settings.fullscreen_on_start && !r.settings.show_fps &&
               r.settings.hide_cursor && r.settings.skin == "classic",
           "missing file falls back to defaults");
@@ -100,6 +102,7 @@ void test_roundtrip() {
     s.muted = true;
     s.pitch_enabled = false;
     s.pitch_percent = 12;
+    s.click_sounds = false;
     s.fullscreen_on_start = true;
     s.show_fps = true;
     s.hide_cursor = false;
@@ -112,7 +115,7 @@ void test_roundtrip() {
     check(r.loaded && !r.corrupt, "saved settings load cleanly");
     const Settings& got = r.settings;
     check(got.volume == 33 && got.muted && !got.pitch_enabled &&
-              got.pitch_percent == 12 && got.fullscreen_on_start && got.show_fps &&
+              got.pitch_percent == 12 && got.click_sounds == false && got.fullscreen_on_start && got.show_fps &&
               !got.hide_cursor && got.skin == "neon" && !got.vsync && got.fps_unlock &&
               got.fps_limit == 144,
           "roundtrip preserves every field");

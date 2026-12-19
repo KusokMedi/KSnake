@@ -54,6 +54,7 @@ void test_export_import() {
     s.muted = true;
     s.pitch_enabled = false;
     s.pitch_percent = 11;
+    s.click_sounds = false;
     s.fullscreen_on_start = true;
     s.show_fps = true;
     s.hide_cursor = false;
@@ -73,12 +74,14 @@ void test_export_import() {
           "export contains hide_cursor");
     check(body.find("\"skin\": \"ocean\"") != std::string::npos,
           "export contains skin");
+    check(body.find("\"click_sounds\": false") != std::string::npos,
+          "export contains click_sounds");
 
     Settings got;
     int score = 0;
     check(import_game_data(path, missing, got, score), "import reads export");
     check(got.volume == 42 && got.muted && !got.pitch_enabled && got.pitch_percent == 11 &&
-              got.fullscreen_on_start && got.show_fps && !got.hide_cursor &&
+              !got.click_sounds && got.fullscreen_on_start && got.show_fps && !got.hide_cursor &&
               got.skin == "ocean" && !got.vsync && got.fps_unlock && got.fps_limit == 144 &&
               score == 77,
           "import preserves settings and score");
