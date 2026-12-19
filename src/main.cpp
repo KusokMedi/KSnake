@@ -672,6 +672,12 @@ int run(int argc, char* argv[]) {
         screen_state.settings_import_confirm_yes = {0, 0, 0, 0};
         screen_state.settings_import_confirm_no = {0, 0, 0, 0};
     };
+    auto close_delete_all_confirm_popup = [&]() {
+        screen_state.settings_delete_all_confirm_popup = false;
+        screen_state.settings_delete_all_confirm_hover = -1;
+        screen_state.settings_delete_all_confirm_yes = {0, 0, 0, 0};
+        screen_state.settings_delete_all_confirm_no = {0, 0, 0, 0};
+    };
     auto close_info_popup = [&]() {
         screen_state.settings_info_popup = false;
         screen_state.settings_info_title.clear();
@@ -684,6 +690,7 @@ int run(int argc, char* argv[]) {
         close_export_popup();
         close_import_popup();
         close_import_confirm_popup();
+        close_delete_all_confirm_popup();
         screen_state.settings_info_popup = true;
         screen_state.settings_info_title = title;
         screen_state.settings_info_message = message;
@@ -697,8 +704,19 @@ int run(int argc, char* argv[]) {
         close_export_popup();
         close_import_popup();
         close_info_popup();
+        close_delete_all_confirm_popup();
         screen_state.settings_import_confirm_popup = true;
         screen_state.settings_import_confirm_hover = -1;
+    };
+    auto open_delete_all_confirm_popup = [&]() {
+        stop_fps_input(true);
+        screen_state.settings_confirm_action = 0;
+        close_export_popup();
+        close_import_popup();
+        close_info_popup();
+        close_import_confirm_popup();
+        screen_state.settings_delete_all_confirm_popup = true;
+        screen_state.settings_delete_all_confirm_hover = -1;
     };
     auto do_import_from_selected_path = [&]() {
         const std::string import_path = screen_state.settings_import_path.empty()
@@ -936,6 +954,27 @@ int run(int argc, char* argv[]) {
         screen_state.skins_press_index = -1;
         screen_state.menu_hover = -1;
         screen_state.screen = Screen::Menu;
+    };
+    auto do_delete_all_data = [&]() {
+        remove_file(scores_path);
+        remove_file(scores_path + ".lock");
+        remove_file(legacy_scores_path);
+        remove_file(legacy_scores_path + ".lock");
+        remove_file(settings_path);
+        remove_file(legacy_settings_path);
+        remove_file(pref_dir + "update.dat");
+        remove_file(pref_dir + "update_check.txt");
+        remove_file(pref_dir + "update_check.json");
+        remove_file(pref_dir + "update.json");
+        remove_file(export_path);
+        remove_file(legacy_export_path);
+        best_score = 0;
+        pending_best = 0;
+        settings = default_settings();
+        apply_settings_to_audio();
+        apply_vsync_setting();
+        log_event("DATA deleted all -> defaults");
+        screen_to_menu();
     };
 
     auto run_hint = [&](HintAction action) {
@@ -1206,6 +1245,17 @@ int run(int argc, char* argv[]) {
                         else if (SDL_PointInRect(&spt, &screen_state.settings_import_confirm_yes)) new_hover = 1;
                         if (new_hover >= 0 && new_hover != screen_state.settings_import_confirm_hover) audio.play(SoundId::Hover);
                         screen_state.settings_import_confirm_hover = new_hover;
+                    } else if (screen_state.settings_delete_all_confirm_popup) {
+                        screen_state.settings_hover = -1;
+                        screen_state.settings_data_hover = -1;
+                        screen_state.settings_export_hover = -1;
+                        screen_state.settings_import_hover = -1;
+                        SDL_Point spt{event.motion.x, event.motion.y};
+                        int new_hover = -1;
+                        if (SDL_PointInRect(&spt, &screen_state.settings_delete_all_confirm_no)) new_hover = 0;
+                        else if (SDL_PointInRect(&spt, &screen_state.settings_delete_all_confirm_yes)) new_hover = 1;
+                        if (new_hover >= 0 && new_hover != screen_state.settings_delete_all_confirm_hover) audio.play(SoundId::Hover);
+                        screen_state.settings_delete_all_confirm_hover = new_hover;
                     } else if (screen_state.settings_import_popup) {
                         screen_state.settings_hover = -1;
                         screen_state.settings_data_hover = -1;
@@ -1380,6 +1430,10 @@ int run(int argc, char* argv[]) {
                         screen_state.ui_mouse_captured =
                             SDL_PointInRect(&pt, &screen_state.settings_import_confirm_yes) ||
                             SDL_PointInRect(&pt, &screen_state.settings_import_confirm_no);
+                    } else if (screen_state.settings_delete_all_confirm_popup) {
+                        screen_state.ui_mouse_captured =
+                            SDL_PointInRect(&pt, &screen_state.settings_delete_all_confirm_yes) ||
+                            SDL_PointInRect(&pt, &screen_state.settings_delete_all_confirm_no);
                     } else if (screen_state.settings_import_popup) {
                         screen_state.ui_mouse_captured =
                             SDL_PointInRect(&pt, &screen_state.settings_import_cancel_rect) ||
@@ -1422,6 +1476,17 @@ int run(int argc, char* argv[]) {
                         close_import_confirm_popup();
                         play_ui_click();
                         do_import_from_selected_path();
+                    }
+                    continue;
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_delete_all_confirm_popup) {
+                    if (SDL_PointInRect(&pt, &screen_state.settings_delete_all_confirm_no)) {
+                        close_delete_all_confirm_popup();
+                        play_ui_click();
+                    } else if (SDL_PointInRect(&pt, &screen_state.settings_delete_all_confirm_yes)) {
+                        close_delete_all_confirm_popup();
+                        play_ui_click();
+                        do_delete_all_data();
                     }
                     continue;
                 }
@@ -1662,7 +1727,7 @@ int run(int argc, char* argv[]) {
                         play_ui_click();
                     } else if (item == SETTING_DATA_DELETE_ALL) {
                         stop_fps_input(true);
-                        screen_state.settings_confirm_action = 3;
+                        open_delete_all_confirm_popup();
                         play_ui_click();
                     } else if (item == SETTING_DATA_CONFIRM_NO) {
                         screen_state.settings_confirm_action = 0;
@@ -1688,25 +1753,7 @@ int run(int argc, char* argv[]) {
                             log_event("DATA deleted settings -> defaults");
                             screen_to_menu();
                         } else if (action == 3) {
-                            remove_file(scores_path);
-                            remove_file(scores_path + ".lock");
-                            remove_file(legacy_scores_path);
-                            remove_file(legacy_scores_path + ".lock");
-                            remove_file(settings_path);
-                            remove_file(legacy_settings_path);
-                            remove_file(pref_dir + "update.dat");
-                            remove_file(pref_dir + "update_check.txt");
-                            remove_file(pref_dir + "update_check.json");
-                            remove_file(pref_dir + "update.json");
-                            remove_file(export_path);
-                            remove_file(legacy_export_path);
-                            best_score = 0;
-                            pending_best = 0;
-                            settings = default_settings();
-                            apply_settings_to_audio();
-                            apply_vsync_setting();
-                            log_event("DATA deleted all -> defaults");
-                            screen_to_menu();
+                            do_delete_all_data();
                         } else if (action == 4) {
                             do_import_from_selected_path();
                         }
@@ -1804,7 +1851,7 @@ int run(int argc, char* argv[]) {
                     }
                 }
             } else if (event.type == SDL_MOUSEWHEEL) {
-                if (screen_state.screen == Screen::Settings && (screen_state.settings_export_popup || screen_state.settings_import_popup || screen_state.settings_import_confirm_popup || screen_state.settings_info_popup)) {
+                if (screen_state.screen == Screen::Settings && (screen_state.settings_export_popup || screen_state.settings_import_popup || screen_state.settings_import_confirm_popup || screen_state.settings_delete_all_confirm_popup || screen_state.settings_info_popup)) {
                     // Модальное окно не прокручивает содержимое под ним.
                 } else if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup && event.wheel.y != 0) {
                     const int dir = event.wheel.y > 0 ? -1 : 1;
@@ -1892,6 +1939,17 @@ int run(int argc, char* argv[]) {
                         close_import_confirm_popup();
                         play_ui_click();
                         do_import_from_selected_path();
+                    }
+                    continue;
+                }
+                if (screen_state.screen == Screen::Settings && screen_state.settings_delete_all_confirm_popup) {
+                    if (sc == SDL_SCANCODE_ESCAPE) {
+                        close_delete_all_confirm_popup();
+                        play_ui_click();
+                    } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                        close_delete_all_confirm_popup();
+                        play_ui_click();
+                        do_delete_all_data();
                     }
                     continue;
                 }
