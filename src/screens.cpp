@@ -1321,36 +1321,48 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
     if (area.w < 8 || area.h < 6) return;
     const int cols = 10;
     const int rows = 6;
-    const int cell = std::min((area.w - 2) / cols, (area.h - 2) / rows);
-    if (cell < 2) return;
-    const int bw = cell * cols;
-    const int bh = cell * rows;
-    const int ox = area.x + (area.w - bw) / 2;
-    const int oy = area.y + (area.h - bh) / 2;
-    ui.fill_rect(ox - 1, oy - 1, bw + 2, bh + 2, 10, 10, 10);
-    ui.stroke_rect(ox - 1, oy - 1, bw + 2, bh + 2, 70, 70, 70);
+    const float cellf = std::min(static_cast<float>(area.w - 2) / static_cast<float>(cols),
+                                 static_cast<float>(area.h - 2) / static_cast<float>(rows));
+    if (cellf < 2.0f) return;
+    const float bw = cellf * cols;
+    const float bh = cellf * rows;
+    const float ox = static_cast<float>(area.x) + (static_cast<float>(area.w) - bw) * 0.5f;
+    const float oy = static_cast<float>(area.y) + (static_cast<float>(area.h) - bh) * 0.5f;
+    auto ir = [](float v) -> int { return static_cast<int>(std::lround(v)); };
+    ui.fill_rect(ir(ox - 1.0f), ir(oy - 1.0f), ir(bw + 2.0f), ir(bh + 2.0f), 10, 10, 10);
+    ui.stroke_rect(ir(ox - 1.0f), ir(oy - 1.0f), ir(bw + 2.0f), ir(bh + 2.0f), 70, 70, 70);
     for (int gy = 0; gy < rows; ++gy) {
         for (int gx = 0; gx < cols; ++gx) {
             const uint8_t c = ((gx + gy) % 2 == 0) ? 0 : 24;
-            ui.fill_rect(ox + gx * cell, oy + gy * cell, cell, cell, c, c, c);
+            const int x0 = ir(ox + gx * cellf);
+            const int y0 = ir(oy + gy * cellf);
+            const int x1 = ir(ox + (gx + 1) * cellf);
+            const int y1 = ir(oy + (gy + 1) * cellf);
+            ui.fill_rect(x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0), c, c, c);
         }
     }
 
     // Еда.
-    ui.fill_rect(ox + 8 * cell, oy + 1 * cell, cell, cell, skin.food.r, skin.food.g,
-                 skin.food.b);
+    {
+        const int fx0 = ir(ox + 8 * cellf);
+        const int fy0 = ir(oy + 1 * cellf);
+        const int fx1 = ir(ox + 9 * cellf);
+        const int fy1 = ir(oy + 2 * cellf);
+        ui.fill_rect(fx0, fy0, std::max(1, fx1 - fx0), std::max(1, fy1 - fy0),
+                     skin.food.r, skin.food.g, skin.food.b);
+    }
 
     // Змейка плавно едет в одну сторону и циклично появляется снова.
     constexpr int body_cells = 7;
     const int row = 3;
-    const float y = static_cast<float>(oy + row * cell);
-    const float h = static_cast<float>(cell);
-    const float total_w = static_cast<float>(body_cells * cell);
+    const float y = oy + row * cellf;
+    const float h = cellf;
+    const float total_w = static_cast<float>(body_cells) * cellf;
     constexpr Uint32 step_ms = 170;
-    const float travel_px = static_cast<float>((cols + body_cells) * cell);
-    const float phase = static_cast<float>(now % (step_ms * static_cast<Uint32>(cols + body_cells))) /
-                        static_cast<float>(step_ms * static_cast<Uint32>(cols + body_cells));
-    const float head_right = static_cast<float>(ox) - total_w + phase * travel_px + total_w;
+    const Uint32 cycle = step_ms * static_cast<Uint32>(cols + body_cells);
+    const float phase = static_cast<float>(now % cycle) / static_cast<float>(cycle);
+    const float travel_px = static_cast<float>(cols + body_cells) * cellf;
+    const float head_right = ox - total_w + phase * travel_px + total_w;
     const float body_left = head_right - total_w;
 
     // Плавный градиент: тело режется на тонкие вертикальные срезы.
@@ -1361,8 +1373,8 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
         // t0/t1: 0 = хвост, 1 = голова (вдоль тела).
         float x0 = body_left + t0 * total_w;
         float x1 = body_left + t1 * total_w;
-        const float min_x = static_cast<float>(ox);
-        const float max_x = static_cast<float>(ox + bw);
+        const float min_x = ox;
+        const float max_x = ox + bw;
         if (x1 <= min_x || x0 >= max_x) continue;
         // Обрезаем по полю превью.
         float cx0 = std::max(x0, min_x);
@@ -1384,12 +1396,14 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
     }
 
     // Глаза на голове (цвет головы уже задан градиентом).
-    const int head_x = static_cast<int>(std::lround(head_right - cell));
-    const int head_y = oy + row * cell;
-    if (head_x >= ox - cell && head_x < ox + bw) {
-        const int eye = std::max(1, cell / 7);
-        ui.fill_rect(head_x + cell - eye * 2, head_y + eye * 2, eye, eye, 20, 20, 20);
-        ui.fill_rect(head_x + cell - eye * 2, head_y + cell - eye * 3, eye, eye, 20, 20, 20);
+    const float head_xf = head_right - cellf;
+    if (head_xf + cellf >= ox && head_xf < ox + bw) {
+        const int eye = std::max(1, ir(cellf / 7.0f));
+        const int hx = ir(head_xf);
+        const int hy = ir(y);
+        const int hc = ir(cellf);
+        ui.fill_rect(hx + hc - eye * 2, hy + eye * 2, eye, eye, 20, 20, 20);
+        ui.fill_rect(hx + hc - eye * 2, hy + hc - eye * 3, eye, eye, 20, 20, 20);
     }
 }
 
