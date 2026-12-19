@@ -994,16 +994,10 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int slot_h = row_h + row_gap;
         const int content_height =
             (total_slots > 0) ? total_slots * row_h + (total_slots - 1) * row_gap : 0;
-        const int overflow = std::max(0, content_height - view_h);
-        int visible_slots = (view_h + row_gap) / std::max(1, slot_h);
-        visible_slots = std::clamp(visible_slots, 1, std::max(1, total_slots));
-        const int max_scroll = std::max(0, total_slots - visible_slots);
+        const int max_scroll = std::max(0, content_height - view_h);
         if (st.settings_scroll > max_scroll) st.settings_scroll = max_scroll;
         if (st.settings_scroll < 0) st.settings_scroll = 0;
-        // На последнем шаге прижимаем содержимое к низу области: иначе при
-        // некратном остатке под последней кнопкой оставалась бы пустая полоса.
-        const int scroll_px = (max_scroll == 0) ? 0
-            : ((st.settings_scroll >= max_scroll) ? overflow : st.settings_scroll * slot_h);
+        const int scroll_px = st.settings_scroll;
 
         auto slot_visible = [&](int slot) -> bool {
             const int sy = content_top + slot * slot_h - scroll_px;
@@ -1099,7 +1093,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             const int bar_y = content_top;
             const int bar_h = std::max(1, view_h);
             const int thumb_h =
-                std::min(bar_h, std::max(ui.px(18), bar_h * visible_slots / std::max(1, total_slots)));
+                std::min(bar_h, std::max(ui.px(18), bar_h * view_h / std::max(1, content_height)));
             const int thumb_y =
                 bar_y + (bar_h - thumb_h) * st.settings_scroll / std::max(1, max_scroll);
             st.settings_bar_track = {bar_x, bar_y, bar_w, bar_h};

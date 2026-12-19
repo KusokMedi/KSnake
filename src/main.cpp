@@ -1632,7 +1632,8 @@ int run(int argc, char* argv[]) {
                     const int item = settings_at(screen_state, &pt);
                     const int dir = event.wheel.y > 0 ? 1 : -1;
                     if (screen_state.settings_tab == SETTINGS_TAB_DATA) {
-                        screen_state.settings_scroll = std::max(0, screen_state.settings_scroll - dir);
+                        screen_state.settings_scroll =
+                            std::max(0, screen_state.settings_scroll - dir * ui.px(32));
                     } else if (item == SETTING_VOLUME && !settings_item_dimmed(settings, item)) {
                         const int next = std::clamp(settings.volume + dir, SETTINGS_VOLUME_MIN,
                                                     SETTINGS_VOLUME_MAX);
