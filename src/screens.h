@@ -152,7 +152,7 @@ struct ScreenState {
     HintAction hint_actions[MAX_HINTS] = {};
     int hint_count = 0;
     // Экран Skins: ховер, видимые (обрезанные областью списка) карточки,
-    // кнопки-стрелки, Back и геометрия полосы прокрутки.
+    // кнопки-стрелки, Back и анимация фокуса списка.
     int skins_hover = -1;
     SDL_Rect skins_card_rects[SKIN_COUNT] = {};
     SDL_Rect skins_up_rect = {0, 0, 0, 0};
@@ -161,6 +161,9 @@ struct ScreenState {
     bool skins_bar_drag = false;
     SDL_Rect skins_bar_track = {0, 0, 0, 0};
     SDL_Rect skins_bar_thumb = {0, 0, 0, 0};
+    float skins_anim_index = 0.0f;
+    bool skins_anim_valid = false;
+    Uint32 skins_anim_last_ms = 0;
 };
 
 // Данные кадра для отрисовки: ссылки на изменяемое состояние не хранятся,

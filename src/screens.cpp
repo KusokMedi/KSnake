@@ -1300,8 +1300,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 }
 
 // Маленькое живое поле для карточки скина: тот же шахматный фон, градиент
-// змейки и цвет еды, что и в игре. Змейка длиннее, чтобы градиент голова→хвост
-// читался так же явно, как на игровом поле.
+// змейки и цвет еды, что и в игре. Движение и градиент сглажены, как в игре.
 void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32 now) {
     if (area.w < 8 || area.h < 6) return;
     const int cols = 10;
@@ -1321,7 +1320,7 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
         }
     }
 
-    // Еда и змейка на фиксированном маршруте (короткий цикл, чтобы превью было живым).
+    // Еда и змейка на фиксированном маршруте.
     ui.fill_rect(ox + 8 * cell, oy + 1 * cell, cell, cell, skin.food.r, skin.food.g,
                  skin.food.b);
     static const int path[][2] = {
@@ -1330,34 +1329,50 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
     };
     constexpr int path_len = static_cast<int>(sizeof(path) / sizeof(path[0]));
     constexpr int body_len = 7;
-    const int step = static_cast<int>((now / 260u) % static_cast<Uint32>(path_len));
+    constexpr Uint32 step_ms = 220;
+    const int step = static_cast<int>((now / step_ms) % static_cast<Uint32>(path_len));
+    const float t_move = static_cast<float>(now % step_ms) / static_cast<float>(step_ms);
     const int eye = std::max(1, cell / 7);
-    // Рисуем от хвоста к голове, чтобы голова была сверху.
+
+    auto cell_at = [&](int k) -> std::pair<int, int> {
+        const int idx = (step - k + path_len * 4) % path_len;
+        return {path[idx][0], path[idx][1]};
+    };
+
+    // Рисуем от хвоста к голове. Голова и хвост плавно скользят между клетками.
     for (int k = body_len - 1; k >= 0; --k) {
-        const int idx = (step - k + path_len) % path_len;
-        const int gx = path[idx][0];
-        const int gy = path[idx][1];
+        auto cur = cell_at(k);
+        auto prev = cell_at(k + 1);
+        float fx = static_cast<float>(prev.first) +
+                   (static_cast<float>(cur.first) - static_cast<float>(prev.first)) * t_move;
+        float fy = static_cast<float>(prev.second) +
+                   (static_cast<float>(cur.second) - static_cast<float>(prev.second)) * t_move;
+        // Средние сегменты остаются в клетках, как в игре.
+        if (k > 0 && k < body_len - 1) {
+            fx = static_cast<float>(cur.first);
+            fy = static_cast<float>(cur.second);
+        }
         const float t = static_cast<float>(k) / static_cast<float>(body_len - 1);
         const SkinColor c = skin_snake_color(skin, t);
-        ui.fill_rect(ox + gx * cell, oy + gy * cell, cell, cell, c.r, c.g, c.b);
+        const int px = ox + static_cast<int>(std::lround(fx * cell));
+        const int py = oy + static_cast<int>(std::lround(fy * cell));
+        ui.fill_rect(px, py, cell, cell, c.r, c.g, c.b);
+
         if (k == 0) {
-            const int prev_idx = (step - 1 + path_len) % path_len;
-            const int dx = gx - path[prev_idx][0];
-            const int dy = gy - path[prev_idx][1];
-            const int hx = ox + gx * cell;
-            const int hy = oy + gy * cell;
+            const int dx = cur.first - prev.first;
+            const int dy = cur.second - prev.second;
             if (dx > 0) {
-                ui.fill_rect(hx + cell - eye * 2, hy + eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(hx + cell - eye * 2, hy + cell - eye * 3, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + cell - eye * 2, py + eye * 2, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + cell - eye * 2, py + cell - eye * 3, eye, eye, 20, 20, 20);
             } else if (dx < 0) {
-                ui.fill_rect(hx + eye, hy + eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(hx + eye, hy + cell - eye * 3, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + eye, py + eye * 2, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + eye, py + cell - eye * 3, eye, eye, 20, 20, 20);
             } else if (dy > 0) {
-                ui.fill_rect(hx + eye * 2, hy + cell - eye * 2, eye, eye, 20, 20, 20);
-                ui.fill_rect(hx + cell - eye * 3, hy + cell - eye * 2, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + eye * 2, py + cell - eye * 2, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + cell - eye * 3, py + cell - eye * 2, eye, eye, 20, 20, 20);
             } else {
-                ui.fill_rect(hx + eye * 2, hy + eye, eye, eye, 20, 20, 20);
-                ui.fill_rect(hx + cell - eye * 3, hy + eye, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + eye * 2, py + eye, eye, eye, 20, 20, 20);
+                ui.fill_rect(px + cell - eye * 3, py + eye, eye, eye, 20, 20, 20);
             }
         }
     }
@@ -1415,7 +1430,28 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     if (selected < 0) selected = 0;
     if (selected >= SKIN_COUNT) selected = SKIN_COUNT - 1;
 
-    // Карточки дальше от выбранной становятся меньше; выбранная — в центре.
+    // Плавная анимация фокуса списка при смене скина.
+    if (!st.skins_anim_valid) {
+        st.skins_anim_index = static_cast<float>(selected);
+        st.skins_anim_valid = true;
+        st.skins_anim_last_ms = f.now;
+    }
+    Uint32 dt_ms = f.now - st.skins_anim_last_ms;
+    if (dt_ms > 50) dt_ms = 50;
+    st.skins_anim_last_ms = f.now;
+    {
+        const float target = static_cast<float>(selected);
+        const float diff = target - st.skins_anim_index;
+        const float step = 10.0f * (static_cast<float>(dt_ms) / 1000.0f);
+        if (std::fabs(diff) <= step || step <= 0.0f) {
+            st.skins_anim_index = target;
+        } else {
+            st.skins_anim_index += (diff > 0.0f ? step : -step);
+        }
+    }
+    const float focus = st.skins_anim_index;
+
+    // Карточки дальше от фокуса становятся меньше; фокус плавно едет к выбранной.
     const int base_h = ui.px(150);
     const int card_gap = ui.px(10);
     float scales[SKIN_COUNT];
@@ -1423,8 +1459,8 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int widths[SKIN_COUNT];
     int total_h = 0;
     for (int i = 0; i < SKIN_COUNT; ++i) {
-        const int dist = std::abs(i - selected);
-        float s = 1.0f - 0.18f * static_cast<float>(dist);
+        const float dist = std::fabs(static_cast<float>(i) - focus);
+        float s = 1.0f - 0.18f * dist;
         if (s < 0.48f) s = 0.48f;
         scales[i] = s;
         heights[i] = std::max(ui.px(36), static_cast<int>(std::lround(base_h * s)));
@@ -1435,12 +1471,22 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         if (i + 1 < SKIN_COUNT) total_h += card_gap;
     }
 
+    auto top_of = [&](float index) -> float {
+        float t = 0.0f;
+        int base = static_cast<int>(std::floor(index));
+        if (base < 0) base = 0;
+        if (base >= SKIN_COUNT) base = SKIN_COUNT - 1;
+        for (int i = 0; i < base; ++i) t += static_cast<float>(heights[i] + card_gap);
+        const float frac = index - static_cast<float>(base);
+        t += frac * static_cast<float>(heights[base] + (base + 1 < SKIN_COUNT ? card_gap : 0));
+        return t;
+    };
+
     const int max_scroll = std::max(0, total_h - view_h);
-    int selected_top = 0;
-    for (int i = 0; i < selected; ++i) selected_top += heights[i] + card_gap;
     int scroll = 0;
     if (max_scroll > 0) {
-        scroll = selected_top + heights[selected] / 2 - view_h / 2;
+        const float focus_center = top_of(focus) + static_cast<float>(heights[selected]) * 0.5f;
+        scroll = static_cast<int>(std::lround(focus_center - view_h * 0.5f));
         if (scroll < 0) scroll = 0;
         if (scroll > max_scroll) scroll = max_scroll;
     }
