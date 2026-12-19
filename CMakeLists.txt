@@ -44,6 +44,7 @@ add_executable(snake
     src/game.cpp
     src/screens.cpp
     src/settings.cpp
+    src/skin.cpp
     src/storage.cpp
     src/ui.cpp
     src/update.cpp

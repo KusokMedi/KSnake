@@ -50,7 +50,7 @@ validate layout or visuals — use the visual matrix for that.
 
 ## 3. Unit tests
 
-There are seven standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
+There are eight standalone test binaries. Each prints `unit_<name>: pass=N fail=N` and
 returns non-zero when anything fails.
 
 ```bash
@@ -65,14 +65,19 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
     tests/unit_audio.cpp src/audio.cpp \
     -o tests/build/unit_audio $(pkg-config --cflags --libs sdl2) -pthread
 
+# Built-in skins: palette lookup, validation and snake gradient
+g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
+    tests/unit_skin.cpp src/skin.cpp \
+    -o tests/build/unit_skin
+
 # Settings persistence and validation (settings.json)
 g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
-    tests/unit_settings.cpp src/settings.cpp src/util.cpp \
+    tests/unit_settings.cpp src/settings.cpp src/skin.cpp src/util.cpp \
     -o tests/build/unit_settings
 
 # Export/import and Data tab JSON view
 g++ -std=c++17 -O1 -Wall -Wextra -I src -I third_party \
-    tests/unit_data_io.cpp src/data_io.cpp src/settings.cpp src/util.cpp \
+    tests/unit_data_io.cpp src/data_io.cpp src/settings.cpp src/skin.cpp src/util.cpp \
     -o tests/build/unit_data_io
 
 # util + version + storage (needs SDL for SDL_GetPrefPath/SDL_GetBasePath)
@@ -92,6 +97,7 @@ g++ -std=c++17 -O1 -Wall -Wextra -I src \
 
 SDL_VIDEODRIVER=dummy tests/build/unit_game
 SDL_AUDIODRIVER=dummy tests/build/unit_audio
+tests/build/unit_skin
 tests/build/unit_settings
 tests/build/unit_data_io
 SDL_VIDEODRIVER=dummy tests/build/unit_util
@@ -100,8 +106,8 @@ tests/build/unit_filedialog
 ```
 
 Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
-`unit_settings` 49/0, `unit_data_io` 24/0, `unit_util` 165/0, `unit_update` 84/0,
-`unit_filedialog` 12/0.
+`unit_skin` 35/0, `unit_settings` 53/0, `unit_data_io` 29/0, `unit_util` 165/0,
+`unit_update` 84/0, `unit_filedialog` 12/0.
 
 - `unit_game` exercises movement, queued turns, wall/self collisions, growth, food
   spawning, the constant move speed, determinism, the win-by-filling-the-field path and the
@@ -111,15 +117,19 @@ Observed results with the current sources: `unit_game` 103/0, `unit_audio` 15/0,
   overflow burst, checks shutdown/reinit, validates volume/mute/pitch setters and
   clamping, and verifies graceful failure when sound files are absent (run it from the
   repository root).
+- `unit_skin` covers the six built-in skin IDs and names, lookup/fallback to Classic,
+  normalization of unknown IDs, the unchanged Classic colors, and the snake gradient
+  endpoints/midpoint/clamping.
 - `unit_settings` covers defaults (volume 75%, mute off, pitch variation on at 6%,
   plain JSON save format, legacy/encrypted migration compatibility,
-  fullscreen-on-start off, FPS counter off, hide cursor in game on, VSync on, FPS unlock off,
-  FPS limit 300), clamping
-  (including FPS limit min/max and VSync-forces-unlock rule), save/load round-trip,
-  partial/invalid fields, corrupt or non-object JSON, and save failure to a missing
-  directory.
-- `unit_data_io` covers JSON export, settings/score import round-trip, invalid and
-  missing exports, legacy-path fallback, and the Data tab data view (stored files,
+  fullscreen-on-start off, FPS counter off, hide cursor in game on, Classic skin,
+  VSync on, FPS unlock off, FPS limit 300), clamping
+  (including FPS limit min/max and VSync-forces-unlock rule), unknown-skin fallback,
+  save/load round-trip, partial/invalid fields, corrupt or non-object JSON, and save
+  failure to a missing directory.
+- `unit_data_io` covers JSON export, settings/score/skin import round-trip, invalid and
+  missing exports, legacy-path fallback, exports without a valid skin defaulting to
+  Classic, and the Data tab data view (stored files,
   pretty-printing, missing directory and export file presence).
 - `unit_update` substitutes a script named `curl` early on `PATH`, so `http_get` reads
   local files instead of touching the network; it covers cache restore, the 5-minute

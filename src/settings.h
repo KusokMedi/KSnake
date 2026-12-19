@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "skin.h"
+
 namespace ks {
 
 constexpr int SETTINGS_VOLUME_MIN = 0;
@@ -24,6 +26,7 @@ struct Settings {
     bool fullscreen_on_start = false;
     bool show_fps = false;
     bool hide_cursor = true;
+    std::string skin = SKIN_DEFAULT_ID;
     bool vsync = true;
     bool fps_unlock = false;
     int fps_limit = SETTINGS_FPS_LIMIT_DEFAULT;

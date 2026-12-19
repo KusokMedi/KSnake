@@ -57,6 +57,7 @@ void test_export_import() {
     s.fullscreen_on_start = true;
     s.show_fps = true;
     s.hide_cursor = false;
+    s.skin = "ocean";
     s.vsync = false;
     s.fps_unlock = true;
     s.fps_limit = 144;
@@ -70,13 +71,16 @@ void test_export_import() {
           "export contains show_fps");
     check(body.find("\"hide_cursor\": false") != std::string::npos,
           "export contains hide_cursor");
+    check(body.find("\"skin\": \"ocean\"") != std::string::npos,
+          "export contains skin");
 
     Settings got;
     int score = 0;
     check(import_game_data(path, missing, got, score), "import reads export");
     check(got.volume == 42 && got.muted && !got.pitch_enabled && got.pitch_percent == 11 &&
               got.fullscreen_on_start && got.show_fps && !got.hide_cursor &&
-              !got.vsync && got.fps_unlock && got.fps_limit == 144 && score == 77,
+              got.skin == "ocean" && !got.vsync && got.fps_unlock && got.fps_limit == 144 &&
+              score == 77,
           "import preserves settings and score");
 
     const std::string legacy = dir + "/legacy.json";
@@ -89,6 +93,17 @@ void test_export_import() {
     check(write_text_file(dir + "/fallback.json", body), "write fallback export");
     check(import_game_data(missing, dir + "/fallback.json", got, score),
           "legacy path is used as fallback");
+
+    const std::string old_export = dir + "/old_export.json";
+    check(write_text_file(old_export,
+                          "{\"type\": \"ksnake-export\", \"v\": 1, "
+                          "\"settings\": {\"volume\": 20, \"skin\": \"missing\"}, "
+                          "\"best_score\": 3}"),
+          "write export with missing/unknown skin");
+    check(import_game_data(old_export, missing, got, score),
+          "old export without a valid skin is accepted");
+    check(got.skin == "classic", "old export without a valid skin defaults to classic");
+    check(got.volume == 20 && score == 3, "old export keeps other fields");
 
     std::filesystem::remove_all(dir);
 }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "skin.h"
 #include "util.h"
 
 namespace ks {
@@ -30,6 +31,17 @@ bool read_bool_field(const json& j, const char* key, bool& out) {
     return true;
 }
 
+bool read_string_field(const json& j, const char* key, std::string& out) {
+    auto it = j.find(key);
+    if (it == j.end() || !it->is_string()) return false;
+    try {
+        out = it->get<std::string>();
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 Settings default_settings() { return Settings{}; }
@@ -47,6 +59,7 @@ Settings sanitize_settings(Settings s) {
     } else if (!s.fps_unlock) {
         s.vsync = true;
     }
+    s.skin = skin_normalize_id(s.skin);
     return s;
 }
 
@@ -73,6 +86,8 @@ static bool parse_settings_json(const std::string& body, Settings& out, bool& co
         if (read_bool_field(j, "show_fps", b)) s.show_fps = b;
         b = s.hide_cursor;
         if (read_bool_field(j, "hide_cursor", b)) s.hide_cursor = b;
+        std::string skin = s.skin;
+        if (read_string_field(j, "skin", skin)) s.skin = skin;
         b = s.vsync;
         if (read_bool_field(j, "vsync", b)) s.vsync = b;
         b = s.fps_unlock;
@@ -128,6 +143,7 @@ bool save_settings(const std::string& path, const Settings& input) {
     j["fullscreen_on_start"] = s.fullscreen_on_start;
     j["show_fps"] = s.show_fps;
     j["hide_cursor"] = s.hide_cursor;
+    j["skin"] = s.skin;
     j["vsync"] = s.vsync;
     j["fps_unlock"] = s.fps_unlock;
     j["fps_limit"] = s.fps_limit;

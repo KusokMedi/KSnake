@@ -26,6 +26,7 @@ bool export_game_data(const std::string& export_path, const Settings& settings, 
         {"fullscreen_on_start", settings.fullscreen_on_start},
         {"show_fps", settings.show_fps},
         {"hide_cursor", settings.hide_cursor},
+        {"skin", settings.skin},
         {"vsync", settings.vsync},
         {"fps_unlock", settings.fps_unlock},
         {"fps_limit", settings.fps_limit},
@@ -61,6 +62,11 @@ bool import_game_data(const std::string& export_path, const std::string& legacy_
             auto it = s.find(k);
             if (it != s.end() && it->is_boolean()) v = it->get<bool>();
         };
+        auto get_string = [&](const char* k, std::string& v) {
+            auto it = s.find(k);
+            if (it == s.end() || !it->is_string()) return;
+            try { v = it->get<std::string>(); } catch (...) {}
+        };
         get_int("volume", ns.volume);
         get_bool("muted", ns.muted);
         get_bool("pitch_enabled", ns.pitch_enabled);
@@ -68,6 +74,7 @@ bool import_game_data(const std::string& export_path, const std::string& legacy_
         get_bool("fullscreen_on_start", ns.fullscreen_on_start);
         get_bool("show_fps", ns.show_fps);
         get_bool("hide_cursor", ns.hide_cursor);
+        get_string("skin", ns.skin);
         get_bool("vsync", ns.vsync);
         get_bool("fps_unlock", ns.fps_unlock);
         get_int("fps_limit", ns.fps_limit);

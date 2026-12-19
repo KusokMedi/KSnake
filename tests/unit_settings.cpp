@@ -36,6 +36,7 @@ void test_defaults() {
     check(!s.fullscreen_on_start, "default fullscreen-on-start is off");
     check(!s.show_fps, "default show_fps is off");
     check(s.hide_cursor, "default hide_cursor is on");
+    check(s.skin == "classic", "default skin is classic");
     check(s.vsync, "default vsync is on");
     check(!s.fps_unlock, "default fps unlock is off");
     check(s.fps_limit == SETTINGS_FPS_LIMIT_DEFAULT && s.fps_limit == 300,
@@ -73,6 +74,11 @@ void test_sanitize() {
     s.fps_unlock = false;
     s = sanitize_settings(s);
     check(s.vsync && !s.fps_unlock, "one of vsync/scfl must stay enabled");
+
+    s = default_settings();
+    s.skin = "unknown-skin";
+    s = sanitize_settings(s);
+    check(s.skin == "classic", "unknown skin id is normalized to classic");
 }
 
 void test_missing() {
@@ -83,7 +89,7 @@ void test_missing() {
     check(r.settings.volume == 75 && !r.settings.muted &&
               r.settings.pitch_enabled && r.settings.pitch_percent == 6 &&
               !r.settings.fullscreen_on_start && !r.settings.show_fps &&
-              r.settings.hide_cursor,
+              r.settings.hide_cursor && r.settings.skin == "classic",
           "missing file falls back to defaults");
 }
 
@@ -97,6 +103,7 @@ void test_roundtrip() {
     s.fullscreen_on_start = true;
     s.show_fps = true;
     s.hide_cursor = false;
+    s.skin = "neon";
     s.vsync = false;
     s.fps_unlock = true;
     s.fps_limit = 144;
@@ -106,7 +113,8 @@ void test_roundtrip() {
     const Settings& got = r.settings;
     check(got.volume == 33 && got.muted && !got.pitch_enabled &&
               got.pitch_percent == 12 && got.fullscreen_on_start && got.show_fps &&
-              !got.hide_cursor && !got.vsync && got.fps_unlock && got.fps_limit == 144,
+              !got.hide_cursor && got.skin == "neon" && !got.vsync && got.fps_unlock &&
+              got.fps_limit == 144,
           "roundtrip preserves every field");
     remove_file(path);
 }
@@ -115,7 +123,8 @@ void test_partial_and_invalid_fields() {
     const std::string path = tmp_path("partial.json");
     check(write_text_file(path, "{\"volume\": 300, \"muted\": true, "
                                 "\"pitch_percent\": -5, \"pitch_enabled\": \"yes\", "
-                                "\"show_fps\": \"yes\", \"hide_cursor\": \"no\"}"),
+                                "\"show_fps\": \"yes\", \"hide_cursor\": \"no\", "
+                                "\"skin\": \"unknown-skin\"}"),
           "write partial settings fixture");
     const SettingsLoadResult r = load_settings(path);
     check(r.loaded && !r.corrupt, "partial settings file is valid");
@@ -126,6 +135,7 @@ void test_partial_and_invalid_fields() {
     check(!r.settings.fullscreen_on_start, "missing field keeps default");
     check(!r.settings.show_fps, "wrong-type show_fps keeps default");
     check(r.settings.hide_cursor, "wrong-type hide_cursor keeps default on");
+    check(r.settings.skin == "classic", "unknown skin id is normalized to classic");
     check(r.settings.vsync, "missing vsync keeps default");
     check(!r.settings.fps_unlock, "missing fps_unlock keeps default");
     check(r.settings.fps_limit == 300, "missing fps_limit keeps default");
@@ -180,6 +190,7 @@ void test_encrypted_and_legacy() {
     const SettingsLoadResult lr = load_settings(legacy);
     check(lr.loaded && !lr.corrupt && lr.settings.volume == 77 && lr.settings.pitch_percent == 9,
           "legacy plain settings.json is accepted");
+    check(lr.settings.skin == "classic", "legacy settings without skin use classic");
     remove_file(path);
     remove_file(enc_path);
     remove_file(legacy);
