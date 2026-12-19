@@ -42,8 +42,7 @@ Read this in [Русский](README_RU.md).
   (`Classic`, `Neon`, `Sunset`, `Ocean`, `Berry`, `Gold`) change the snake gradient and
   food color only; the field, eyes, layout and UI stay the same. Cards scale with
   distance from the selected one and show a live mini-field preview. Select a card with
-  click, the up/down arrow buttons, keyboard arrows or mouse wheel; the scrollbar
-  reflects the selection and can be clicked/dragged. Changes apply and save immediately
+  click, the up/down arrow buttons, keyboard arrows or mouse wheel. Changes apply and save immediately
   in `settings.json` (and are included in data export/import); `Esc` or `Back` returns
   to the menu
 - `Achievements` main-menu entry is a placeholder and currently shows `Coming soon..`
@@ -93,7 +92,7 @@ as well: hover to highlight it, click to run that action.
 The main menu supports both arrow keys + `Enter` and mouse. Menu items are also reachable with `1`-`7`.
 `Achievements` is a placeholder and currently shows `Coming soon..`.
 `Skins` opens its own screen: click a card, use the up/down arrow buttons, keyboard
-arrows or the mouse wheel, or click/drag the scrollbar; the chosen preset applies and
+arrows or the mouse wheel; the chosen preset applies and
 is saved to `settings.json` immediately, and `Esc` or the `Back` button returns to the
 menu.
 `Settings` opens its own screen: click a slider or drag it, use the mouse wheel over a row,

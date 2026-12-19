@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Skins screen with six built-in presets (Classic, Neon, Sunset, Ocean, Berry,
   Gold) that customize only the snake gradient and food color, showing live
-  mini-field previews in distance-scaled cards with arrow buttons, scrollbar,
+  mini-field previews in distance-scaled cards with arrow buttons,
   mouse wheel and keyboard navigation; selection autosaves to `settings.json` and
   is included in data export/import. Added an `Achievements` placeholder menu item
   (`Coming soon..`).

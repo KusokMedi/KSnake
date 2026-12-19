@@ -1149,21 +1149,7 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_hover = new_setting_hover;
                     }
                 } else if (screen_state.screen == Screen::Skins) {
-                    if (screen_state.skins_bar_drag) {
-                        if (event.motion.state & SDL_BUTTON_LMASK) {
-                            const SDL_Rect& track = screen_state.skins_bar_track;
-                            if (track.h > 0) {
-                                int rel = event.motion.y - track.y;
-                                if (rel < 0) rel = 0;
-                                if (rel >= track.h) rel = track.h - 1;
-                                const int idx =
-                                    static_cast<int>(static_cast<long long>(rel) * SKIN_COUNT / track.h);
-                                if (apply_skin_index(idx)) audio.play(SoundId::Hover);
-                            }
-                        } else {
-                            screen_state.skins_bar_drag = false;
-                        }
-                    }
+                    screen_state.skins_bar_drag = false;
                     const int new_skin_hover = skins_at(screen_state, &pt);
                     const bool on_selected =
                         new_skin_hover >= 0 && new_skin_hover < SKIN_COUNT &&
@@ -1278,22 +1264,6 @@ int run(int argc, char* argv[]) {
                         if (idx >= 0) run_hint(screen_state.hint_actions[idx]);
                     }
                 } else if (screen_state.screen == Screen::Skins) {
-                    if (screen_state.skins_bar_track.w > 0 &&
-                        SDL_PointInRect(&pt, &screen_state.skins_bar_track)) {
-                        const SDL_Rect& track = screen_state.skins_bar_track;
-                        const SDL_Rect& thumb = screen_state.skins_bar_thumb;
-                        if (!SDL_PointInRect(&pt, &thumb)) {
-                            int rel = pt.y - track.y;
-                            if (rel < 0) rel = 0;
-                            if (rel >= track.h) rel = track.h - 1;
-                            const int idx =
-                                static_cast<int>(static_cast<long long>(rel) * SKIN_COUNT / track.h);
-                            apply_skin_index(idx);
-                        }
-                        screen_state.skins_bar_drag = true;
-                        audio.play(SoundId::Click);
-                        continue;
-                    }
                     const int item = skins_at(screen_state, &pt);
                     if (item >= 0 && item < SKIN_COUNT) {
                         apply_skin_index(item);

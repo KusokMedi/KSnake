@@ -1300,17 +1300,19 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 }
 
 // Маленькое живое поле для карточки скина: тот же шахматный фон, градиент
-// змейки и цвет еды, что и в игре, но змейка ползёт по короткому циклу.
+// змейки и цвет еды, что и в игре. Змейка длиннее, чтобы градиент голова→хвост
+// читался так же явно, как на игровом поле.
 void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32 now) {
     if (area.w < 8 || area.h < 6) return;
-    const int cols = 8;
-    const int rows = 5;
+    const int cols = 10;
+    const int rows = 6;
     const int cell = std::min((area.w - 2) / cols, (area.h - 2) / rows);
     if (cell < 2) return;
     const int bw = cell * cols;
     const int bh = cell * rows;
     const int ox = area.x + (area.w - bw) / 2;
     const int oy = area.y + (area.h - bh) / 2;
+    ui.fill_rect(ox - 1, oy - 1, bw + 2, bh + 2, 10, 10, 10);
     ui.stroke_rect(ox - 1, oy - 1, bw + 2, bh + 2, 70, 70, 70);
     for (int gy = 0; gy < rows; ++gy) {
         for (int gx = 0; gx < cols; ++gx) {
@@ -1319,23 +1321,24 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
         }
     }
 
-    // Еда в верхнем углу, змейка ходит по замкнутому прямоугольнику.
-    ui.fill_rect(ox + 6 * cell, oy + 1 * cell, cell, cell, skin.food.r, skin.food.g,
+    // Еда и змейка на фиксированном маршруте (короткий цикл, чтобы превью было живым).
+    ui.fill_rect(ox + 8 * cell, oy + 1 * cell, cell, cell, skin.food.r, skin.food.g,
                  skin.food.b);
     static const int path[][2] = {
-        {2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2},
-        {6, 3}, {5, 3}, {4, 3}, {3, 3}, {2, 3},
+        {1, 2}, {2, 2}, {3, 2}, {4, 2}, {5, 2}, {6, 2}, {7, 2}, {8, 2},
+        {8, 3}, {7, 3}, {6, 3}, {5, 3}, {4, 3}, {3, 3}, {2, 3}, {1, 3},
     };
     constexpr int path_len = static_cast<int>(sizeof(path) / sizeof(path[0]));
-    constexpr int body_len = 5;
-    const int step = static_cast<int>((now / 300u) % static_cast<Uint32>(path_len));
+    constexpr int body_len = 7;
+    const int step = static_cast<int>((now / 260u) % static_cast<Uint32>(path_len));
     const int eye = std::max(1, cell / 7);
+    // Рисуем от хвоста к голове, чтобы голова была сверху.
     for (int k = body_len - 1; k >= 0; --k) {
         const int idx = (step - k + path_len) % path_len;
         const int gx = path[idx][0];
         const int gy = path[idx][1];
-        const SkinColor c =
-            skin_snake_color(skin, static_cast<float>(k) / static_cast<float>(body_len - 1));
+        const float t = static_cast<float>(k) / static_cast<float>(body_len - 1);
+        const SkinColor c = skin_snake_color(skin, t);
         ui.fill_rect(ox + gx * cell, oy + gy * cell, cell, cell, c.r, c.g, c.b);
         if (k == 0) {
             const int prev_idx = (step - 1 + path_len) % path_len;
@@ -1352,7 +1355,7 @@ void draw_skin_preview(Ui& ui, const SDL_Rect& area, const SkinDef& skin, Uint32
             } else if (dy > 0) {
                 ui.fill_rect(hx + eye * 2, hy + cell - eye * 2, eye, eye, 20, 20, 20);
                 ui.fill_rect(hx + cell - eye * 3, hy + cell - eye * 2, eye, eye, 20, 20, 20);
-            } else if (dy < 0) {
+            } else {
                 ui.fill_rect(hx + eye * 2, hy + eye, eye, eye, 20, 20, 20);
                 ui.fill_rect(hx + cell - eye * 3, hy + eye, eye, eye, 20, 20, 20);
             }
@@ -1371,11 +1374,11 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     text_size(ui.gameover(), "Skins", title_w, title_h);
 
     const int pad = ui.px(20);
-    const int title_gap = ui.px(12);
+    const int title_gap = ui.px(14);
     const int back_h = ui.px(46);
     const int outer_margin = ui.px(16);
     const double h_ratio = 0.94;
-    const int pw = std::max(1, std::min(ui.px(620), win_w - outer_margin));
+    const int pw = std::max(1, std::min(ui.px(660), win_w - outer_margin));
     const int ph = std::max(1, std::min(std::max(ui.px(280), static_cast<int>(win_h * h_ratio)),
                                         win_h - outer_margin));
     const int panel_x = cx - pw / 2;
@@ -1391,7 +1394,7 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const int row_w = pw - 2 * pad;
     const int back_y = panel_top + ph - pad - back_h;
     const int content_top = y;
-    const int content_bottom = back_y - ui.px(6);
+    const int content_bottom = back_y - ui.px(8);
     const int view_h = std::max(1, content_bottom - content_top);
 
     // Сбрасываем кликабельные области, чтобы не оставались старые координаты.
@@ -1402,22 +1405,18 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     st.skins_bar_thumb = {0, 0, 0, 0};
     for (int i = 0; i < SKIN_COUNT; ++i) st.skins_card_rects[i] = {0, 0, 0, 0};
 
-    const int arrow_w = ui.px(52);
-    const int arrow_gap = ui.px(10);
-    const int bar_w = ui.px(10);
-    const int list_w = std::max(1, row_w - arrow_w - 2 * arrow_gap - bar_w);
+    const int arrow_w = ui.px(54);
+    const int arrow_gap = ui.px(12);
+    const int list_w = std::max(1, row_w - arrow_w - arrow_gap);
     const int list_x = row_x;
-    const int bar_x = list_x + list_w + arrow_gap;
-    const int arrow_x = bar_x + bar_w + arrow_gap;
+    const int arrow_x = list_x + list_w + arrow_gap;
 
     int selected = skin_find_index(f.settings ? f.settings->skin : std::string(SKIN_DEFAULT_ID));
     if (selected < 0) selected = 0;
     if (selected >= SKIN_COUNT) selected = SKIN_COUNT - 1;
 
-    // Карточки дальше от выбранной становятся меньше; шаг 0.20, но не меньше
-    // 0.44 от базового размера. Список прокручивается так, чтобы выбранная
-    // карточка была по центру, а у краёв — прижималась к краю области.
-    const int base_h = ui.px(148);
+    // Карточки дальше от выбранной становятся меньше; выбранная — в центре.
+    const int base_h = ui.px(150);
     const int card_gap = ui.px(10);
     float scales[SKIN_COUNT];
     int heights[SKIN_COUNT];
@@ -1425,11 +1424,11 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int total_h = 0;
     for (int i = 0; i < SKIN_COUNT; ++i) {
         const int dist = std::abs(i - selected);
-        float s = 1.0f - 0.20f * static_cast<float>(dist);
-        if (s < 0.44f) s = 0.44f;
+        float s = 1.0f - 0.18f * static_cast<float>(dist);
+        if (s < 0.48f) s = 0.48f;
         scales[i] = s;
-        heights[i] = std::max(ui.px(34), static_cast<int>(std::lround(base_h * s)));
-        widths[i] = std::max(ui.px(80), static_cast<int>(std::lround(list_w * s)));
+        heights[i] = std::max(ui.px(36), static_cast<int>(std::lround(base_h * s)));
+        widths[i] = std::max(ui.px(90), static_cast<int>(std::lround(list_w * s)));
         widths[i] = std::min(widths[i], list_w);
         heights[i] = std::min(heights[i], view_h);
         total_h += heights[i];
@@ -1449,6 +1448,7 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     ui.set_clip_rect(list_x, content_top, list_w, view_h);
     int card_y = content_top - scroll;
     for (int i = 0; i < SKIN_COUNT; ++i) {
+        const SkinDef& skin = skin_at(i);
         const int card_w = widths[i];
         const int card_h = heights[i];
         const int card_x = list_x + (list_w - card_w) / 2;
@@ -1467,65 +1467,69 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const bool is_selected = (i == selected);
         const bool hovered = (st.skins_hover == i) && !is_selected;
         if (is_selected) {
-            ui.fill_rect(card_x, full.y, card_w, card_h, 30, 46, 36);
-            ui.stroke_rect(card_x, full.y, card_w, card_h, 46, 204, 113);
+            ui.fill_rect(card_x, full.y, card_w, card_h, 24, 34, 30);
+            ui.stroke_rect(card_x, full.y, card_w, card_h, skin.snake_head.r,
+                           skin.snake_head.g, skin.snake_head.b);
+            if (card_w > 4 && card_h > 4) {
+                ui.stroke_rect(card_x + 1, full.y + 1, card_w - 2, card_h - 2, 58, 82, 66);
+            }
         } else if (hovered) {
-            ui.fill_rect(card_x, full.y, card_w, card_h, 44, 44, 44);
-            ui.stroke_rect(card_x, full.y, card_w, card_h, 140, 140, 140);
+            ui.fill_rect(card_x, full.y, card_w, card_h, 46, 46, 46);
+            ui.stroke_rect(card_x, full.y, card_w, card_h, 150, 150, 150);
         } else {
             ui.fill_rect(card_x, full.y, card_w, card_h, 34, 34, 34);
-            ui.stroke_rect(card_x, full.y, card_w, card_h, 70, 70, 70);
+            ui.stroke_rect(card_x, full.y, card_w, card_h, 72, 72, 72);
+        }
+
+        // Цветная полоска слева показывает палитру скина (градиент голова→хвост).
+        const int stripe_w = std::max(ui.px(4), card_w / 90);
+        if (stripe_w > 0 && card_h > 2) {
+            const int sx = card_x + 1;
+            const int sy = full.y + 1;
+            const int sh = card_h - 2;
+            const int top_h = sh / 2;
+            ui.fill_rect(sx, sy, stripe_w, top_h, skin.snake_head.r, skin.snake_head.g,
+                         skin.snake_head.b);
+            ui.fill_rect(sx, sy + top_h, stripe_w, sh - top_h, skin.snake_tail.r,
+                         skin.snake_tail.g, skin.snake_tail.b);
         }
 
         const float s = scales[i];
-        const int cpad = std::max(ui.px(4), static_cast<int>(std::lround(ui.px(12) * s)));
-        const int inner_x = card_x + cpad;
+        const int cpad = std::max(ui.px(5), static_cast<int>(std::lround(ui.px(14) * s)));
+        const int inner_x = card_x + cpad + stripe_w;
         const int inner_y = full.y + cpad;
-        const int inner_w = card_w - 2 * cpad;
+        const int inner_w = card_w - cpad - stripe_w - cpad;
         const int inner_h = card_h - 2 * cpad;
         if (inner_w <= 4 || inner_h <= 4) continue;
 
-        int preview_w = static_cast<int>(std::lround(inner_h * 1.6));
-        preview_w = std::min(preview_w, static_cast<int>(std::lround(inner_w * 0.42)));
+        int preview_w = static_cast<int>(std::lround(inner_h * 1.65));
+        preview_w = std::min(preview_w, static_cast<int>(std::lround(inner_w * 0.44)));
         preview_w = std::max(1, std::min(preview_w, inner_w - ui.px(4)));
         const SDL_Rect preview{inner_x, inner_y, preview_w, inner_h};
-        draw_skin_preview(ui, preview, skin_at(i), f.now);
+        draw_skin_preview(ui, preview, skin, f.now);
 
-        const int text_gap = std::max(ui.px(6), cpad);
+        const int text_gap = std::max(ui.px(8), cpad);
         const int text_x = preview.x + preview.w + text_gap;
         const int text_w = (inner_x + inner_w) - text_x;
         if (text_w > 0) {
             TTF_Font* name_font = is_selected ? ui.button() : ui.small();
-            const std::string name = ui.ellipsize(name_font, skin_at(i).name, text_w);
+            const std::string name = ui.ellipsize(name_font, skin.name, text_w);
             const int name_cy = full.y + card_h / 2 - (is_selected ? ui.px(10) : 0);
             const uint8_t nr = is_selected ? 255 : (hovered ? 245 : 220);
-            ui.render_text(name_font, name.c_str(), text_x + text_w / 2, name_cy, nr, nr, nr);
+            const uint8_t ng = is_selected ? 255 : (hovered ? 245 : 220);
+            const uint8_t nb = is_selected ? 255 : (hovered ? 245 : 220);
+            ui.render_text(name_font, name.c_str(), text_x + text_w / 2, name_cy, nr, ng, nb);
             if (is_selected) {
                 ui.render_text(ui.small(), "Selected", text_x + text_w / 2,
-                               full.y + card_h / 2 + ui.px(17), 46, 204, 113);
+                               full.y + card_h / 2 + ui.px(18), skin.snake_head.r,
+                               skin.snake_head.g, skin.snake_head.b);
             }
         }
     }
     ui.clear_clip_rect();
 
-    // Полоса прокрутки справа от списка (индикатор позиции выбранного скина).
-    st.skins_bar_track = {bar_x, content_top, bar_w, view_h};
-    ui.fill_rect(bar_x, content_top, bar_w, view_h, 40, 40, 40);
-    int thumb_h = view_h;
-    if (total_h > view_h && total_h > 0) {
-        thumb_h = std::max(ui.px(18), view_h * view_h / total_h);
-        thumb_h = std::min(thumb_h, view_h);
-    }
-    int thumb_y = content_top;
-    if (max_scroll > 0 && view_h > thumb_h) {
-        thumb_y += (view_h - thumb_h) * scroll / max_scroll;
-    }
-    st.skins_bar_thumb = {bar_x, thumb_y, bar_w, thumb_h};
-    ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 120, 120, 120);
-    ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 175, 175, 175);
-
-    // Кнопки-стрелки вверх/вниз.
-    const int btn_h = ui.px(48);
+    // Кнопки-стрелки вверх/вниз (без полосы прокрутки).
+    const int btn_h = ui.px(50);
     const int btn_gap = ui.px(12);
     const int mid_y = content_top + view_h / 2;
     const SDL_Rect up_r{arrow_x, mid_y - btn_gap / 2 - btn_h, arrow_w, btn_h};
@@ -1533,15 +1537,15 @@ void draw_skins(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const bool can_up = selected > 0;
     const bool can_down = selected + 1 < SKIN_COUNT;
     auto draw_arrow_button = [&](const SDL_Rect& r, bool up, bool enabled, bool hover) {
-        const uint8_t bg = enabled ? (hover ? 54 : 34) : 28;
+        const uint8_t bg = enabled ? (hover ? 58 : 36) : 28;
         ui.fill_rect(r.x, r.y, r.w, r.h, bg, bg, bg);
         if (enabled && hover) {
-            ui.stroke_rect(r.x, r.y, r.w, r.h, 190, 190, 190);
+            ui.stroke_rect(r.x, r.y, r.w, r.h, 200, 200, 200);
         } else {
-            const uint8_t bd = enabled ? 70 : 44;
+            const uint8_t bd = enabled ? 80 : 44;
             ui.stroke_rect(r.x, r.y, r.w, r.h, bd, bd, bd);
         }
-        const uint8_t ic = enabled ? (hover ? 255 : 220) : 95;
+        const uint8_t ic = enabled ? (hover ? 255 : 225) : 95;
         const int aw = std::max(ui.px(8), r.w / 3);
         const int ah = std::max(ui.px(6), r.h / 3);
         const float tx = r.x + r.w * 0.5f;
