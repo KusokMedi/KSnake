@@ -577,6 +577,12 @@ int run(int argc, char* argv[]) {
             last_settings_save_fail_ms = ticks;
         }
     };
+    bool ui_press_click_played = false;
+    auto play_ui_click = [&]() -> bool {
+        const bool played = audio.play(SoundId::Click);
+        if (played) ui_press_click_played = true;
+        return played;
+    };
     auto settings_changed = [&](bool preview) {
         apply_settings_to_audio();
         persist_settings();
@@ -831,7 +837,7 @@ int run(int argc, char* argv[]) {
 
     auto run_hint = [&](HintAction action) {
         screen_state.hint_hover = -1;
-        audio.play(SoundId::Click);
+        play_ui_click();
         switch (action) {
             case HintAction::Restart:
                 // с Game Over "Restart" обязан снимать и оверлей, иначе поле
@@ -870,7 +876,7 @@ int run(int argc, char* argv[]) {
 
     auto activate = [&](int index) {
         if (index < 0 || index >= MENU_COUNT) return;
-        audio.play(SoundId::Click);
+        play_ui_click();
         if (index == MENU_PLAY) {
             game.reset();
             paused = false;
@@ -1239,6 +1245,7 @@ int run(int argc, char* argv[]) {
                 if (event.button.button != SDL_BUTTON_LEFT) continue;
                 SDL_Point pt{event.button.x, event.button.y};
                 screen_state.ui_mouse_captured = false;
+                ui_press_click_played = false;
                 // Помечаем реальное нажатие по интерактивному элементу (для звука отжатия).
                 if (screen_state.screen == Screen::Menu) {
                     MenuLayout ml = menu_layout(ui, ui.lay_w(), ui.lay_h());
@@ -1276,9 +1283,9 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
                     if (SDL_PointInRect(&pt, &screen_state.settings_export_cancel_rect)) {
                         close_export_popup();
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (SDL_PointInRect(&pt, &screen_state.settings_export_export_rect)) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         if (export_to_path(screen_state.settings_export_path)) {
                             close_export_popup();
                         }
@@ -1292,12 +1299,12 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_copied = true;
                         screen_state.settings_data_copied_start = SDL_GetTicks();
                         screen_state.settings_data_copied_until = screen_state.settings_data_copied_start + 1500;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (SDL_PointInRect(&spt, &screen_state.settings_data_back_rect)) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
                         screen_state.settings_data_copied = false;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (screen_state.settings_data_scroll_max > 0) {
                         const SDL_Rect& track = screen_state.settings_data_scroll_track;
                         const SDL_Rect& thumb = screen_state.settings_data_scroll_thumb;
@@ -1343,12 +1350,12 @@ int run(int argc, char* argv[]) {
                         screen_state.skins_press_index = item;
                     } else if (item == SKINS_ITEM_UP) {
                         apply_skin_index(current_skin_index() - 1);
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SKINS_ITEM_DOWN) {
                         apply_skin_index(current_skin_index() + 1);
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SKINS_ITEM_BACK) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Menu) {
@@ -1366,7 +1373,7 @@ int run(int argc, char* argv[]) {
                     bool opened = false;
                     for (int i = 0; i < CREDIT_LINK_COUNT; ++i) {
                         if (SDL_PointInRect(&pt, &link_rects[i])) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             open_url(CREDIT_LINKS[i].url, log_line);
                             opened = true;
                             break;
@@ -1374,7 +1381,7 @@ int run(int argc, char* argv[]) {
                     }
                     if (!opened) {
                         if (hint_at(screen_state, &pt, screen_state.screen) >= 0) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                         screen_to_menu();
                     }
@@ -1382,11 +1389,11 @@ int run(int argc, char* argv[]) {
                     if (screen_state.update_link_hit.w > 0 &&
                         SDL_PointInRect(&pt, &screen_state.update_link_hit) &&
                         !updates.url().empty()) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         open_url(updates.url(), log_line);
                     } else {
                         if (hint_at(screen_state, &pt, screen_state.screen) >= 0) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                         screen_to_menu();
                     }
@@ -1400,7 +1407,7 @@ int run(int argc, char* argv[]) {
                         if (SDL_PointInRect(&pt, &thumb)) {
                             screen_state.settings_bar_drag = true;
                             screen_state.settings_bar_grab_dy = pt.y - thumb.y;
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             continue;
                         }
                         if (SDL_PointInRect(&pt, &track)) {
@@ -1414,7 +1421,7 @@ int run(int argc, char* argv[]) {
                                 (thumb_y - track.y) * screen_state.settings_bar_max_scroll / travel;
                             screen_state.settings_bar_drag = true;
                             screen_state.settings_bar_grab_dy = pt.y - thumb_y;
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             continue;
                         }
                     }
@@ -1435,11 +1442,11 @@ int run(int argc, char* argv[]) {
                             screen_state.settings_export_popup = false;
                             screen_state.settings_export_hover = -1;
                             screen_state.settings_export_error.clear();
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                     } else if (item == SETTING_BACK) {
                         stop_fps_input(true);
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         screen_to_menu();
                     } else if (item == SETTING_FPS_LIMIT) {
                         if (!settings_item_dimmed(settings, item)) {
@@ -1455,11 +1462,11 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_scroll = 0;
                         screen_state.settings_data_scroll_drag = false;
                         screen_state.settings_bar_drag = false;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_EXPORT) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 0;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         const SaveDialogResult dlg = show_save_file_dialog(
                             "Export KSnake data",
                             last_export_path.empty() ? export_path : last_export_path,
@@ -1476,26 +1483,26 @@ int run(int argc, char* argv[]) {
                     } else if (item == SETTING_DATA_IMPORT) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 4;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_DELETE_SCORES) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 1;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_DELETE_SETTINGS) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 2;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_DELETE_ALL) {
                         stop_fps_input(true);
                         screen_state.settings_confirm_action = 3;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_CONFIRM_NO) {
                         screen_state.settings_confirm_action = 0;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (item == SETTING_DATA_CONFIRM_YES) {
                         const int action = screen_state.settings_confirm_action;
                         screen_state.settings_confirm_action = 0;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         if (action == 1) {
                             remove_file(scores_path);
                             remove_file(scores_path + ".lock");
@@ -1570,7 +1577,7 @@ int run(int argc, char* argv[]) {
                                 SDL_PointInRect(&pt, &screen_state.settings_tracks[item])) {
                                 screen_state.settings_drag = item;
                                 if (!set_setting_from_x(item, pt.x)) {
-                                    audio.play(SoundId::Click);
+                                    play_ui_click();
                                 }
                             }
                         } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
@@ -1602,7 +1609,7 @@ int run(int argc, char* argv[]) {
                         if (!screen_state.skins_drag_moved &&
                             screen_state.skins_press_index >= 0 && screen_state.skins_press_index < SKIN_COUNT) {
                             apply_skin_index(screen_state.skins_press_index);
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         } else if (screen_state.skins_drag_moved) {
                             const int nearest = std::clamp(
                                 static_cast<int>(std::lround(screen_state.skins_anim_index)),
@@ -1618,10 +1625,11 @@ int run(int argc, char* argv[]) {
                     screen_state.skins_drag_moved = false;
                     screen_state.skins_press_index = -1;
                     screen_state.ui_mouse_captured = false;
-                    // Звук отжатия только после реального нажатия на UI-элемент.
-                    if (had_press) {
+                    // Звук отжатия только если для этого нажатия реально играл звук нажатия.
+                    if (had_press && ui_press_click_played) {
                         audio.play(SoundId::Release, false, 0.82f, 0.65f);
                     }
+                    ui_press_click_played = false;
                 }
             } else if (event.type == SDL_TEXTINPUT) {
                 if (screen_state.screen == Screen::Settings &&
@@ -1721,7 +1729,7 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_popup = false;
                         screen_state.settings_data_scroll_drag = false;
                         screen_state.settings_data_copied = false;
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         continue;
                     } else if (sc == SDL_SCANCODE_F11) {
                         // Разрешаем fullscreen в просмотре данных.
@@ -1732,11 +1740,11 @@ int run(int argc, char* argv[]) {
                 if (screen_state.screen == Screen::Settings && screen_state.settings_export_popup) {
                     if (sc == SDL_SCANCODE_ESCAPE) {
                         close_export_popup();
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                     } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
                         if (export_to_path(screen_state.settings_export_path)) {
                             close_export_popup();
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                     } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
                         utf8_pop_back(screen_state.settings_export_path);
@@ -1786,7 +1794,7 @@ int run(int argc, char* argv[]) {
                             activate(sc - SDL_SCANCODE_1);
                             break;
                         case SDL_SCANCODE_ESCAPE:
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             screen_state.screen = Screen::ExitPrompt;
                             break;
                         default:
@@ -1800,37 +1808,37 @@ int run(int argc, char* argv[]) {
                     }
                 } else if (screen_state.screen == Screen::Credits) {
                     if (!key_blocked(sc)) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         screen_state.credit_hover = -1;
                         log_event("CREDITS key sc=%d to menu", static_cast<int>(sc));
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Update) {
                     if (!key_blocked(sc)) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         screen_state.update_link_hover = -1;
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Skins) {
                     if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_LEFT) {
                         if (apply_skin_index(current_skin_index() - 1)) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                     } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_RIGHT) {
                         if (apply_skin_index(current_skin_index() + 1)) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                         }
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {
                     if (screen_state.settings_fps_input_active) {
                         if (sc == SDL_SCANCODE_ESCAPE) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             stop_fps_input(false);
                         } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
-                            audio.play(SoundId::Click);
+                            play_ui_click();
                             stop_fps_input(true);
                         } else if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE) {
                             if (screen_state.settings_fps_input == u8"∞") {
@@ -1841,7 +1849,7 @@ int run(int argc, char* argv[]) {
                             }
                         }
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
-                        audio.play(SoundId::Click);
+                        play_ui_click();
                         stop_fps_input(true);
                         screen_to_menu();
                     }
