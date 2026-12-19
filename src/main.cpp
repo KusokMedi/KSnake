@@ -1124,7 +1124,10 @@ int run(int argc, char* argv[]) {
                                 int thumb_y = event.motion.y - screen_state.settings_bar_grab_dy;
                                 if (thumb_y < track.y) thumb_y = track.y;
                                 if (thumb_y > track.y + travel) thumb_y = track.y + travel;
-                                screen_state.settings_scroll =
+                                auto& scroll_ref = (screen_state.settings_tab == SETTINGS_TAB_DATA)
+                                                       ? screen_state.settings_scroll
+                                                       : screen_state.settings_panel_scroll;
+                                scroll_ref =
                                     (max_scroll <= 0)
                                         ? 0
                                         : ((thumb_y - track.y) * max_scroll / travel);
@@ -1360,10 +1363,12 @@ int run(int argc, char* argv[]) {
                         screen_to_menu();
                     }
                 } else if (screen_state.screen == Screen::Settings) {
-                    if (screen_state.settings_tab == SETTINGS_TAB_DATA &&
-                        screen_state.settings_bar_max_scroll > 0) {
+                    if (screen_state.settings_bar_max_scroll > 0) {
                         const SDL_Rect& track = screen_state.settings_bar_track;
                         const SDL_Rect& thumb = screen_state.settings_bar_thumb;
+                        auto& scroll_ref = (screen_state.settings_tab == SETTINGS_TAB_DATA)
+                                               ? screen_state.settings_scroll
+                                               : screen_state.settings_panel_scroll;
                         if (SDL_PointInRect(&pt, &thumb)) {
                             screen_state.settings_bar_drag = true;
                             screen_state.settings_bar_grab_dy = pt.y - thumb.y;
@@ -1377,7 +1382,7 @@ int run(int argc, char* argv[]) {
                             const int max_y = track.y + travel;
                             if (thumb_y < min_y) thumb_y = min_y;
                             if (thumb_y > max_y) thumb_y = max_y;
-                            screen_state.settings_scroll =
+                            scroll_ref =
                                 (thumb_y - track.y) * screen_state.settings_bar_max_scroll / travel;
                             screen_state.settings_bar_drag = true;
                             screen_state.settings_bar_grab_dy = pt.y - thumb_y;
@@ -1643,13 +1648,8 @@ int run(int argc, char* argv[]) {
                             settings.pitch_percent = next;
                             settings_changed(true);
                         }
-                    } else if (item == SETTING_MUTE || item == SETTING_PITCH_ENABLED ||
-                               item == SETTING_CLICK_SOUNDS ||
-                               item == SETTING_FULLSCREEN || item == SETTING_SHOW_FPS ||
-                               item == SETTING_HIDE_CURSOR || item == SETTING_VSYNC ||
-                               item == SETTING_FPS_UNLOCK) {
-                        toggle_setting(item);
                     } else {
+                        // Колесо не переключает обычные toggle-ползунки, только скроллит вкладку.
                         screen_state.settings_panel_scroll =
                             std::max(0, screen_state.settings_panel_scroll - dir * ui.px(32));
                     }

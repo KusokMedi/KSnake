@@ -1265,6 +1265,26 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             }
         }
         ui.clear_clip_rect();
+
+        // Скроллбар для Sound/Video вкладок.
+        st.settings_bar_max_scroll = max_panel_scroll;
+        if (max_panel_scroll > 0) {
+            const int bar_w = ui.px(16);
+            const int bar_x = panel_x + pw - bar_w - ui.px(2);
+            const int bar_y = content_top;
+            const int bar_h = std::max(1, view_h);
+            const int thumb_h =
+                std::min(bar_h, std::max(ui.px(18), bar_h * view_h / std::max(1, rows_total_h)));
+            const int thumb_y =
+                bar_y + (bar_h - thumb_h) * st.settings_panel_scroll / std::max(1, max_panel_scroll);
+            st.settings_bar_track = {bar_x, bar_y, bar_w, bar_h};
+            st.settings_bar_thumb = {bar_x, thumb_y, bar_w, thumb_h};
+            ui.fill_rect(bar_x, bar_y, bar_w, bar_h, 40, 40, 40);
+            ui.fill_rect(bar_x, thumb_y, bar_w, thumb_h, 120, 120, 120);
+            ui.stroke_rect(bar_x, thumb_y, bar_w, thumb_h, 175, 175, 175);
+        } else {
+            st.settings_bar_drag = false;
+        }
     }
 
     const int bw = row_w;
