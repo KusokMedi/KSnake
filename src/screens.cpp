@@ -1037,7 +1037,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         const int back_y_pos = panel_top + ph - pad - back_h;
         const int content_top = y;
-        const int content_bottom = back_y_pos - ui.px(4);
+        const int content_bottom = back_y_pos - ui.px(10);
         const int slot_h = row_h + row_gap;
         const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
         const int visible_slots = std::max(1, (content_bottom - content_top + row_gap) / std::max(1, slot_h));
@@ -1278,6 +1278,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
     const int bw = row_w;
     const int back_y = panel_top + ph - pad - back_h;
+    // Фон под кнопкой Back, чтобы элементы вкладки Data не просвечивали/заезжали.
+    const int footer_top = back_y - ui.px(6);
+    ui.fill_rect(panel_x + 1, footer_top, pw - 2, panel_top + ph - footer_top - 1, 26, 26, 26);
     const SDL_Rect back{row_x, back_y, bw, back_h};
     st.settings_rects[SETTING_BACK] = back;
     st.settings_tracks[SETTING_BACK] = back;
