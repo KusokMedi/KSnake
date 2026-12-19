@@ -164,6 +164,7 @@ KSnake/
 │   ├── ui.h/.cpp        # fonts, UI scale, layout, drawing primitives, text cache
 │   ├── screens.h/.cpp   # screens: menu, game field, pause, game over, credits, settings, updates
 │   ├── settings.h/.cpp  # settings.json load/save and validation
+│   ├── data_io.h/.cpp   # JSON export/import and Data tab data view
 │   ├── update.h/.cpp    # update check: cache, background thread, GitHub API
 │   ├── storage.h/.cpp   # pref dir, scores.json
 │   ├── version.h/.cpp   # VERSION file loading

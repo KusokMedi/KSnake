@@ -22,10 +22,9 @@
 #include <random>
 #include <string>
 
-#include <nlohmann/json.hpp>
-
 #include "audio.h"
 #include "config.h"
+#include "data_io.h"
 #include "filedialog.h"
 #include "game.h"
 #include "screens.h"
@@ -73,76 +72,6 @@ void utf8_pop_back(std::string& s) {
     size_t i = s.size() - 1;
     while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) --i;
     s.erase(i);
-}
-
-bool export_game_data(const std::string& export_path, const Settings& settings, int best_score) {
-    nlohmann::json j;
-    j["type"] = "ksnake-export";
-    j["v"] = 1;
-    j["settings"] = {
-        {"volume", settings.volume},
-        {"muted", settings.muted},
-        {"pitch_enabled", settings.pitch_enabled},
-        {"pitch_percent", settings.pitch_percent},
-        {"fullscreen_on_start", settings.fullscreen_on_start},
-        {"show_fps", settings.show_fps},
-        {"vsync", settings.vsync},
-        {"fps_unlock", settings.fps_unlock},
-        {"fps_limit", settings.fps_limit},
-    };
-    j["best_score"] = best_score > 0 ? best_score : 0;
-    return write_text_file(export_path, j.dump(2) + "\n");
-}
-
-bool import_game_data(const std::string& export_path, const std::string& legacy_export_path,
-                      Settings& out_settings, int& out_best_score) {
-    std::string body;
-    if (!read_text_file(export_path, body)) {
-        if (!read_text_file(legacy_export_path, body)) return false;
-    }
-    std::string plain;
-    if (decode_blob(body, "export", plain)) {
-        body = plain;
-    }
-    try {
-        const auto j = nlohmann::json::parse(body);
-        if (!j.is_object()) return false;
-        if (j.value("type", "") != "ksnake-export") return false;
-        if (!j.contains("settings") || !j["settings"].is_object()) return false;
-        const auto& s = j["settings"];
-        Settings ns = default_settings();
-        auto get_int = [&](const char* k, int& v) {
-            auto it = s.find(k);
-            if (it != s.end() && it->is_number()) {
-                try { v = it->get<int>(); } catch (...) {}
-            }
-        };
-        auto get_bool = [&](const char* k, bool& v) {
-            auto it = s.find(k);
-            if (it != s.end() && it->is_boolean()) v = it->get<bool>();
-        };
-        get_int("volume", ns.volume);
-        get_bool("muted", ns.muted);
-        get_bool("pitch_enabled", ns.pitch_enabled);
-        get_int("pitch_percent", ns.pitch_percent);
-        get_bool("fullscreen_on_start", ns.fullscreen_on_start);
-        get_bool("show_fps", ns.show_fps);
-        get_bool("vsync", ns.vsync);
-        get_bool("fps_unlock", ns.fps_unlock);
-        get_int("fps_limit", ns.fps_limit);
-        ns = sanitize_settings(ns);
-
-        int bs = 0;
-        if (j.contains("best_score") && j["best_score"].is_number_integer()) {
-            try { bs = j["best_score"].get<int>(); } catch (...) { bs = 0; }
-        }
-        if (bs < 0) bs = 0;
-        out_settings = ns;
-        out_best_score = bs;
-        return true;
-    } catch (...) {
-        return false;
-    }
 }
 
 void open_url(const std::string& url, const std::function<void(const std::string&)>& log) {

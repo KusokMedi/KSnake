@@ -2,14 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <filesystem>
 #include <vector>
 
+#include "data_io.h"
 #include "settings.h"
 #include "util.h"
-
-#include <nlohmann/json.hpp>
 
 namespace ks {
 namespace {
@@ -710,147 +707,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int cy = ui.lay_h() / 2;
         const int win_w = ui.lay_w();
         const int win_h = ui.lay_h();
-        const std::string pref = f.pref_dir ? *f.pref_dir : std::string();
-
-        std::vector<std::string> code;
-        try {
-            auto push_json_block = [&](const std::string& indent, const std::string& key,
-                                       const std::string& raw, bool trailing_comma) {
-                code.push_back(indent + "\"" + key + "\":");
-                std::string pretty = raw;
-                try {
-                    pretty = nlohmann::json::parse(raw).dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
-                } catch (...) {
-                    // Не JSON — показываем как обычный текст построчно.
-                    std::string normalized = raw;
-                    if (!normalized.empty() && normalized.back() == '\n') normalized.pop_back();
-                    if (!normalized.empty() && normalized.back() == '\r') normalized.pop_back();
-                    size_t start = 0;
-                    bool first = true;
-                    while (start <= normalized.size()) {
-                        size_t end = normalized.find('\n', start);
-                        std::string line = (end == std::string::npos) ? normalized.substr(start)
-                                                                      : normalized.substr(start, end - start);
-                        if (!line.empty() && line.back() == '\r') line.pop_back();
-                        if (first) {
-                            code.push_back(indent + "  " + line);
-                            first = false;
-                        } else {
-                            code.push_back(indent + "  " + line);
-                        }
-                        if (end == std::string::npos) break;
-                        start = end + 1;
-                    }
-                    if (first) code.push_back(indent + "  \"\"");
-                    if (trailing_comma) code.back() += ",";
-                    return;
-                }
-                // Pretty JSON: разбиваем на строки и добавляем отступ.
-                size_t start = 0;
-                bool last_line = false;
-                while (!last_line) {
-                    size_t end = pretty.find('\n', start);
-                    std::string line;
-                    if (end == std::string::npos) {
-                        line = pretty.substr(start);
-                        last_line = true;
-                    } else {
-                        line = pretty.substr(start, end - start);
-                    }
-                    if (last_line && trailing_comma) line += ",";
-                    code.push_back(indent + "  " + line);
-                    if (last_line) break;
-                    start = end + 1;
-                }
-            };
-
-            code.push_back("{");
-            code.push_back("  \"pref_dir\": " + nlohmann::json(pref).dump() + ",");
-            code.push_back("  \"scores_path\": " + nlohmann::json(f.scores_path ? *f.scores_path : std::string()).dump() + ",");
-            code.push_back("  \"settings_path\": " + nlohmann::json(f.settings_path ? *f.settings_path : std::string()).dump() + ",");
-            code.push_back("  \"best_score_memory\": " + std::to_string(f.best_score) + ",");
-            code.push_back("  \"files\": [");
-
-            std::vector<std::string> files;
-            std::error_code ec;
-            if (!pref.empty() && std::filesystem::exists(pref, ec)) {
-                for (const auto& e : std::filesystem::directory_iterator(pref, ec)) {
-                    if (ec) break;
-                    std::error_code ec2;
-                    if (e.is_regular_file(ec2)) files.push_back(e.path().filename().string());
-                }
-            }
-            std::sort(files.begin(), files.end());
-            if (files.empty()) {
-                code.push_back("    { \"name\": null, \"status\": \"no files\" }");
-            }
-            for (size_t i = 0; i < files.size(); ++i) {
-                const std::string& name = files[i];
-                const std::string path = pref + name;
-                std::error_code ec2;
-                const auto sz = std::filesystem::file_size(path, ec2);
-                const unsigned long long b = ec2 ? 0ULL : static_cast<unsigned long long>(sz);
-                std::string content;
-                const bool ok = read_text_file(path, content);
-                if (!ok) content = "<missing/unreadable>";
-                {
-                    std::string safe;
-                    safe.reserve(content.size());
-                    for (unsigned char c : content) {
-                        if (c == '\0') { safe += "\\0"; continue; }
-                        if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
-                        else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
-                    }
-                    content = safe;
-                }
-                code.push_back("    {");
-                code.push_back("      \"name\": " + nlohmann::json(name).dump() + ",");
-                code.push_back("      \"size_bytes\": " + std::to_string(b) + ",");
-                push_json_block("      ", "content", content, false);
-                code.push_back(std::string("    }") + (i + 1 < files.size() ? "," : ""));
-            }
-            code.push_back("  ],");
-            code.push_back("  \"export_file\": {");
-            {
-                const std::string ep = f.export_path ? *f.export_path : std::string();
-                std::error_code ec3;
-                const bool exists = !ep.empty() && std::filesystem::exists(ep, ec3);
-                code.push_back("    \"path\": " + nlohmann::json(ep).dump() + ",");
-                code.push_back(std::string("    \"exists\": ") + (exists ? "true" : "false") + ",");
-                if (exists) {
-                    const auto sz = std::filesystem::file_size(ep, ec3);
-                    const unsigned long long b = ec3 ? 0ULL : static_cast<unsigned long long>(sz);
-                    code.push_back("    \"size_bytes\": " + std::to_string(b) + ",");
-                    std::string content;
-                    const bool ok = read_text_file(ep, content);
-                    if (!ok) content = "<missing/unreadable>";
-                    {
-                        std::string safe;
-                        safe.reserve(content.size());
-                        for (unsigned char c : content) {
-                            if (c == '\0') { safe += "\\0"; continue; }
-                            if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
-                            else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
-                        }
-                        content = safe;
-                    }
-                    push_json_block("    ", "content", content, false);
-                } else {
-                    code.push_back("    \"size_bytes\": 0,");
-                    code.push_back("    \"content\": null");
-                }
-            }
-            code.push_back("  }");
-            code.push_back("}");
-        } catch (const std::exception& e) {
-            code.clear();
-            code.push_back("{");
-            code.push_back(std::string("  \"error\": ") + nlohmann::json(std::string(e.what())).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
-            code.push_back("}");
-        } catch (...) {
-            code.clear();
-            code.push_back("{\"error\":\"failed to build data view\"}");
-        }
+        std::vector<std::string> code = build_data_view_lines(
+            f.pref_dir ? *f.pref_dir : std::string(),
+            f.scores_path ? *f.scores_path : std::string(),
+            f.settings_path ? *f.settings_path : std::string(),
+            f.best_score,
+            f.export_path ? *f.export_path : std::string());
 
         // Полный JSON для копирования.
         std::string full;

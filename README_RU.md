@@ -158,6 +158,7 @@ KSnake/
 │   ├── ui.h/.cpp        # шрифты, масштаб UI, layout, примитивы отрисовки, кэш текста
 │   ├── screens.h/.cpp   # экраны: меню, поле, пауза, game over, credits, settings, обновления
 │   ├── settings.h/.cpp  # чтение/запись и проверка settings.json
+│   ├── data_io.h/.cpp   # JSON-экспорт/импорт и данные вкладки Data
 │   ├── update.h/.cpp    # проверка обновлений: кэш, фоновый поток, GitHub API
 │   ├── storage.h/.cpp   # каталог пользователя, scores.json
 │   ├── version.h/.cpp   # чтение файла VERSION

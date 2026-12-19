@@ -73,6 +73,7 @@ The following is a historical module map; verify it against the current reposito
 | `src/ui.h/.cpp` | Fonts, UI scaling, layout, drawing, text cache |
 | `src/screens.h/.cpp` | Menu, gameplay, pause, Game Over, Credits, Settings, Updates screens, hit testing |
 | `src/settings.h/.cpp` | User settings load/save and validation (`settings.json`) |
+| `src/data_io.h/.cpp` | JSON export/import of game data and the Data tab data view |
 | `src/update.h/.cpp` | Update checks, cache, background thread, GitHub API interaction, update indication |
 | `src/storage.h/.cpp` | User data directory and score persistence (`scores.json`) |
 | `src/version.h/.cpp` | Version reading |

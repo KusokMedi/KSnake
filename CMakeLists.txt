@@ -39,6 +39,7 @@ endif()
 add_executable(snake
     src/main.cpp
     src/audio.cpp
+    src/data_io.cpp
     src/filedialog.cpp
     src/game.cpp
     src/screens.cpp
