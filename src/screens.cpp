@@ -701,20 +701,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int cy = ui.lay_h() / 2;
         const int win_w = ui.lay_w();
         const int win_h = ui.lay_h();
-        std::vector<std::string> code = build_data_view_lines(
-            f.pref_dir ? *f.pref_dir : std::string(),
-            f.scores_path ? *f.scores_path : std::string(),
-            f.settings_path ? *f.settings_path : std::string(),
-            f.best_score,
-            f.export_path ? *f.export_path : std::string());
-
-        // Полный JSON для копирования.
-        std::string full;
-        for (size_t i = 0; i < code.size(); ++i) {
-            full += code[i];
-            if (i + 1 < code.size()) full += "\n";
-        }
-        st.settings_data_json = full;
 
         int title_w = 0, title_h = 0;
         text_size(ui.gameover(), "Stored data", title_w, title_h);
@@ -748,7 +734,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int bar_w = ui.px(16);
         const int text_x = code_x + code_pad;
         const int text_w = std::max(1, code_w - code_pad * 2 - bar_w - ui.px(8));
-        const int max_lines = std::max(1, (code_h - code_pad * 2) / std::max(1, lh + gap2));
+        const int view_h = std::max(1, code_h - code_pad * 2);
+        const int line_step = std::max(1, lh + gap2);
 
         auto wrap_line = [&](const std::string& s) -> std::vector<std::string> {
             std::vector<std::string> out;
@@ -785,28 +772,56 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             return out;
         };
 
-        std::vector<std::string> wrapped;
-        for (const std::string& l : code) {
-            std::vector<std::string> parts = wrap_line(l);
-            wrapped.insert(wrapped.end(), parts.begin(), parts.end());
+        // Пересчитываем содержимое только при открытии/изменении ширины, а не каждый кадр.
+        if (!st.settings_data_lines_cache_valid || st.settings_data_wrap_w != text_w) {
+            std::vector<std::string> code = build_data_view_lines(
+                f.pref_dir ? *f.pref_dir : std::string(),
+                f.scores_path ? *f.scores_path : std::string(),
+                f.settings_path ? *f.settings_path : std::string(),
+                f.best_score,
+                f.export_path ? *f.export_path : std::string());
+
+            std::string full;
+            full.reserve(code.size() * 24);
+            for (size_t i = 0; i < code.size(); ++i) {
+                full += code[i];
+                if (i + 1 < code.size()) full += "\n";
+            }
+            st.settings_data_json = full;
+
+            st.settings_data_lines_cache.clear();
+            st.settings_data_lines_cache.reserve(code.size() + 16);
+            for (const std::string& l : code) {
+                std::vector<std::string> parts = wrap_line(l);
+                st.settings_data_lines_cache.insert(st.settings_data_lines_cache.end(),
+                                                    parts.begin(), parts.end());
+            }
+            st.settings_data_lines_cache_valid = true;
+            st.settings_data_wrap_w = text_w;
         }
 
+        const std::vector<std::string>& wrapped = st.settings_data_lines_cache;
         const int total = static_cast<int>(wrapped.size());
-        const int max_scroll = std::max(0, total - max_lines);
+        const int content_h = std::max(view_h, total * line_step);
+        const int max_scroll = std::max(0, content_h - view_h);
         if (st.settings_data_scroll > max_scroll) st.settings_data_scroll = max_scroll;
         if (st.settings_data_scroll < 0) st.settings_data_scroll = 0;
         st.settings_data_scroll_max = max_scroll;
         st.settings_data_total_lines = total;
-        st.settings_data_visible_lines = max_lines;
+        st.settings_data_visible_lines = std::max(1, view_h / line_step);
 
-        int ty = code_y + code_pad;
-        for (int i = st.settings_data_scroll; i < total && i < st.settings_data_scroll + max_lines; ++i) {
+        ui.set_clip_rect(text_x, code_y + code_pad, code_w - code_pad - bar_w - ui.px(6), view_h);
+        const int first = std::max(0, st.settings_data_scroll / line_step);
+        const int y_offset = st.settings_data_scroll % line_step;
+        int ty = code_y + code_pad - y_offset;
+        for (int i = first; i < total && ty < code_y + code_pad + view_h; ++i) {
             const std::string& line = wrapped[i];
             int tw2 = 0, th2 = 0;
             text_size(ui.small(), line.c_str(), tw2, th2);
             ui.render_text(ui.small(), line.c_str(), text_x + tw2 / 2, ty + lh / 2, 210, 210, 210);
-            ty += lh + gap2;
+            ty += line_step;
         }
+        ui.clear_clip_rect();
 
         // Скроллбар.
         const int bar_x = code_x + code_w - bar_w - ui.px(3);
@@ -814,8 +829,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int bar_h_track = std::max(1, code_h - ui.px(8));
         st.settings_data_scroll_track = {bar_x, bar_y, bar_w, bar_h_track};
         ui.fill_rect(bar_x, bar_y, bar_w, bar_h_track, 40, 40, 40);
-        if (total > max_lines) {
-            const int thumb_h = std::max(ui.px(18), bar_h_track * max_lines / total);
+        if (max_scroll > 0) {
+            const int thumb_h = std::min(bar_h_track,
+                                         std::max(ui.px(18), bar_h_track * view_h / content_h));
             const int denom = std::max(1, max_scroll);
             const int thumb_y = bar_y + (bar_h_track - thumb_h) * st.settings_data_scroll / denom;
             st.settings_data_scroll_thumb = {bar_x, thumb_y, bar_w, thumb_h};

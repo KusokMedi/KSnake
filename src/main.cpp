@@ -1463,6 +1463,7 @@ int run(int argc, char* argv[]) {
                         screen_state.settings_data_scroll = 0;
                         screen_state.settings_data_scroll_drag = false;
                         screen_state.settings_bar_drag = false;
+                        screen_state.settings_data_lines_cache_valid = false;
                         play_ui_click();
                     } else if (item == SETTING_DATA_EXPORT) {
                         stop_fps_input(true);
@@ -1676,7 +1677,9 @@ int run(int argc, char* argv[]) {
                     // Модальное окно ввода пути не прокручивает содержимое под ним.
                 } else if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup && event.wheel.y != 0) {
                     const int dir = event.wheel.y > 0 ? -1 : 1;
-                    screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll + dir * 3);
+                    screen_state.settings_data_scroll =
+                        std::max(0, std::min(screen_state.settings_data_scroll_max,
+                                             screen_state.settings_data_scroll + dir * ui.px(40)));
                 } else if (screen_state.screen == Screen::Settings && event.wheel.y != 0) {
                     int mx = 0, my = 0;
                     SDL_GetMouseState(&mx, &my);
@@ -1714,16 +1717,22 @@ int run(int argc, char* argv[]) {
                 SDL_Scancode sc = event.key.keysym.scancode;
                 if (screen_state.screen == Screen::Settings && screen_state.settings_data_popup) {
                     if (sc == SDL_SCANCODE_UP) {
-                        screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 1);
+                        screen_state.settings_data_scroll =
+                            std::max(0, screen_state.settings_data_scroll - ui.px(24));
                         continue;
                     } else if (sc == SDL_SCANCODE_DOWN) {
-                        screen_state.settings_data_scroll += 1;
+                        screen_state.settings_data_scroll =
+                            std::min(screen_state.settings_data_scroll_max,
+                                     screen_state.settings_data_scroll + ui.px(24));
                         continue;
                     } else if (sc == SDL_SCANCODE_PAGEUP) {
-                        screen_state.settings_data_scroll = std::max(0, screen_state.settings_data_scroll - 10);
+                        screen_state.settings_data_scroll =
+                            std::max(0, screen_state.settings_data_scroll - ui.px(240));
                         continue;
                     } else if (sc == SDL_SCANCODE_PAGEDOWN) {
-                        screen_state.settings_data_scroll += 10;
+                        screen_state.settings_data_scroll =
+                            std::min(screen_state.settings_data_scroll_max,
+                                     screen_state.settings_data_scroll + ui.px(240));
                         continue;
                     } else if (sc == SDL_SCANCODE_ESCAPE) {
                         screen_state.settings_data_popup = false;
