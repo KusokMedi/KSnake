@@ -166,6 +166,11 @@ struct ScreenState {
     bool skins_anim_valid = false;
     Uint32 skins_anim_last_ms = 0;
     int skins_wheel_accum = 0;
+    bool skins_drag = false;
+    bool skins_drag_moved = false;
+    int skins_drag_start_y = 0;
+    int skins_drag_start_index = 0;
+    int skins_press_index = -1;
     bool ui_mouse_captured = false;
 };
 
