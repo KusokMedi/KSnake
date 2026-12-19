@@ -636,13 +636,33 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         (void)title_w;
         return;
     }
-    if (st.settings_delete_all_confirm_popup) {
+    if (st.settings_action_confirm_popup) {
         ui.draw_dim(160);
         const int cx = ui.lay_w() / 2;
         const int cy = ui.lay_h() / 2;
         const int win_w = ui.lay_w();
         const int win_h = ui.lay_h();
-        const char* title = "Delete all data";
+        const char* title = "Confirm action";
+        std::string msg1 = "Are you sure?";
+        std::string msg2 = "";
+        std::string msg3 = "This cannot be undone.";
+        const char* yes_label = "Yes";
+        if (st.settings_action_confirm_kind == 1) {
+            title = "Delete score data";
+            msg1 = "Are you sure you want to delete score data?";
+            msg2 = "Best score and score files will be removed.";
+            yes_label = "Yes, delete!";
+        } else if (st.settings_action_confirm_kind == 2) {
+            title = "Reset settings";
+            msg1 = "Are you sure you want to reset settings?";
+            msg2 = "Settings will be reset to defaults.";
+            yes_label = "Yes, reset!";
+        } else if (st.settings_action_confirm_kind == 3) {
+            title = "Delete all data";
+            msg1 = "Are you sure you want to delete all game data?";
+            msg2 = "Scores, settings and cached data will be removed.";
+            yes_label = "Yes, delete!";
+        }
         int title_w = 0, title_h = 0;
         text_size(ui.gameover(), title, title_w, title_h);
         int line_h = 0, line_w = 0;
@@ -652,9 +672,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         const int btn_h = ui.px(46);
         const int pw = std::max(1, std::min(ui.px(680), win_w - ui.px(16)));
         const int row_w = pw - 2 * pad;
-        const std::string msg1 = "Are you sure you want to delete all game data?";
-        const std::string msg2 = "Scores, settings and cached data will be removed.";
-        const std::string msg3 = "This cannot be undone.";
         const int msg_h = (line_h + ui.px(4)) * 3;
         const int ph = std::max(1, std::min(pad + title_h + gap + msg_h + gap + btn_h + pad,
                                             win_h - ui.px(16)));
@@ -672,25 +689,25 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         ui.render_text(ui.small(), msg3.c_str(), cx, y + line_h / 2, 185, 185, 185);
         const int by = panel_y + ph - pad - btn_h;
         const int btn_w = (row_w - ui.px(10)) / 2;
-        st.settings_delete_all_confirm_yes = {panel_x + pad, by, btn_w, btn_h};
-        st.settings_delete_all_confirm_no = {panel_x + pad + btn_w + ui.px(10), by, row_w - btn_w - ui.px(10), btn_h};
-        const bool hno = st.settings_delete_all_confirm_hover == 0;
-        const bool hyes = st.settings_delete_all_confirm_hover == 1;
-        ui.fill_rect(st.settings_delete_all_confirm_yes.x, st.settings_delete_all_confirm_yes.y,
-                     st.settings_delete_all_confirm_yes.w, st.settings_delete_all_confirm_yes.h,
+        st.settings_action_confirm_yes = {panel_x + pad, by, btn_w, btn_h};
+        st.settings_action_confirm_no = {panel_x + pad + btn_w + ui.px(10), by, row_w - btn_w - ui.px(10), btn_h};
+        const bool hno = st.settings_action_confirm_hover == 0;
+        const bool hyes = st.settings_action_confirm_hover == 1;
+        ui.fill_rect(st.settings_action_confirm_yes.x, st.settings_action_confirm_yes.y,
+                     st.settings_action_confirm_yes.w, st.settings_action_confirm_yes.h,
                      hyes ? 56 : 20, hyes ? 110 : 40, hyes ? 62 : 24);
-        if (hyes) ui.stroke_rect(st.settings_delete_all_confirm_yes.x, st.settings_delete_all_confirm_yes.y,
-                                 st.settings_delete_all_confirm_yes.w, st.settings_delete_all_confirm_yes.h, 150, 255, 175);
-        ui.render_text(ui.button(), "Yes, delete!", st.settings_delete_all_confirm_yes.x + st.settings_delete_all_confirm_yes.w / 2,
-                       st.settings_delete_all_confirm_yes.y + st.settings_delete_all_confirm_yes.h / 2,
+        if (hyes) ui.stroke_rect(st.settings_action_confirm_yes.x, st.settings_action_confirm_yes.y,
+                                 st.settings_action_confirm_yes.w, st.settings_action_confirm_yes.h, 150, 255, 175);
+        ui.render_text(ui.button(), yes_label, st.settings_action_confirm_yes.x + st.settings_action_confirm_yes.w / 2,
+                       st.settings_action_confirm_yes.y + st.settings_action_confirm_yes.h / 2,
                        hyes ? 150 : 46, hyes ? 255 : 204, hyes ? 175 : 113);
-        ui.fill_rect(st.settings_delete_all_confirm_no.x, st.settings_delete_all_confirm_no.y,
-                     st.settings_delete_all_confirm_no.w, st.settings_delete_all_confirm_no.h,
+        ui.fill_rect(st.settings_action_confirm_no.x, st.settings_action_confirm_no.y,
+                     st.settings_action_confirm_no.w, st.settings_action_confirm_no.h,
                      hno ? 130 : 60, hno ? 40 : 24, hno ? 40 : 24);
-        if (hno) ui.stroke_rect(st.settings_delete_all_confirm_no.x, st.settings_delete_all_confirm_no.y,
-                                st.settings_delete_all_confirm_no.w, st.settings_delete_all_confirm_no.h, 255, 120, 120);
-        ui.render_text(ui.button(), "No, thank you.", st.settings_delete_all_confirm_no.x + st.settings_delete_all_confirm_no.w / 2,
-                       st.settings_delete_all_confirm_no.y + st.settings_delete_all_confirm_no.h / 2,
+        if (hno) ui.stroke_rect(st.settings_action_confirm_no.x, st.settings_action_confirm_no.y,
+                                st.settings_action_confirm_no.w, st.settings_action_confirm_no.h, 255, 120, 120);
+        ui.render_text(ui.button(), "No, thank you.", st.settings_action_confirm_no.x + st.settings_action_confirm_no.w / 2,
+                       st.settings_action_confirm_no.y + st.settings_action_confirm_no.h / 2,
                        hno ? 255 : 231, hno ? 120 : 90, hno ? 120 : 90);
         (void)title_w;
         return;
@@ -1298,8 +1315,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         };
         const bool status_active =
             !st.settings_data_status.empty() && f.now < st.settings_data_status_until;
-        const int total_slots =
-            3 + ((st.settings_confirm_action == 0) ? 3 : 2) + (status_active ? 1 : 0);
+        const int total_slots = 3 + 3 + (status_active ? 1 : 0);
         const int slot_h = row_h + row_gap;
         const int content_height =
             (total_slots > 0) ? total_slots * row_h + (total_slots - 1) * row_gap : 0;
@@ -1334,60 +1350,12 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         slot++;
         if (slot_visible(slot)) draw_gray(SETTING_DATA_IMPORT, "Import data", slot_y(slot));
         slot++;
-
-        if (st.settings_confirm_action == 0) {
-            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SCORES, "Delete score data", slot_y(slot));
-            slot++;
-            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", slot_y(slot));
-            slot++;
-            if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
-            slot++;
-        } else {
-            std::string msg = "Delete score data? This cannot be undone.";
-            if (st.settings_confirm_action == 2)
-                msg = "Delete settings data and return to menu?";
-            else if (st.settings_confirm_action == 3)
-                msg = "Delete ALL data and return to menu?";
-            else if (st.settings_confirm_action == 4) {
-                const std::string name = st.settings_import_path.empty()
-                                             ? std::string("selected file")
-                                             : st.settings_import_path;
-                msg = "Are you sure? Import will replace current data: " + name;
-            }
-            if (slot_visible(slot)) {
-                const int yy = slot_y(slot);
-                const std::string shown = ui.ellipsize(ui.small(), msg, row_w - ui.px(12));
-                ui.render_text(ui.small(), shown.c_str(), row_x + row_w / 2, yy + row_h / 2, 220, 220, 220);
-            }
-            slot++;
-            if (slot_visible(slot)) {
-                const int yy = slot_y(slot);
-                const int bw2 = (row_w - ui.px(12)) / 2;
-                SDL_Rect yes_r{row_x, yy, bw2, row_h};
-                SDL_Rect no_r{row_x + bw2 + ui.px(12), yy, bw2, row_h};
-                st.settings_rects[SETTING_DATA_CONFIRM_YES] = clip_to_content(yes_r);
-                st.settings_rects[SETTING_DATA_CONFIRM_NO] = clip_to_content(no_r);
-                const bool hy = st.settings_hover == SETTING_DATA_CONFIRM_YES;
-                const bool hn = st.settings_hover == SETTING_DATA_CONFIRM_NO;
-                const bool yes_red = (st.settings_confirm_action == 3);
-                if (yes_red) {
-                    ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 130 : 60, hy ? 40 : 24, hy ? 40 : 24);
-                    if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 255, 120, 120);
-                    ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
-                                   hy ? 255 : 231, hy ? 120 : 90, hy ? 120 : 90);
-                } else {
-                    ui.fill_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, hy ? 62 : 42, hy ? 62 : 42, hy ? 62 : 42);
-                    if (hy) ui.stroke_rect(yes_r.x, yes_r.y, yes_r.w, yes_r.h, 150, 150, 150);
-                    ui.render_text(ui.button(), "Yes", yes_r.x + yes_r.w / 2, yes_r.y + yes_r.h / 2,
-                                   hy ? 235 : 200, hy ? 235 : 200, hy ? 235 : 200);
-                }
-                ui.fill_rect(no_r.x, no_r.y, no_r.w, no_r.h, hn ? 62 : 42, hn ? 62 : 42, hn ? 62 : 42);
-                if (hn) ui.stroke_rect(no_r.x, no_r.y, no_r.w, no_r.h, 150, 150, 150);
-                ui.render_text(ui.button(), "No", no_r.x + no_r.w / 2, no_r.y + no_r.h / 2,
-                               hn ? 235 : 200, hn ? 235 : 200, hn ? 235 : 200);
-            }
-            slot++;
-        }
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SCORES, "Delete score data", slot_y(slot));
+        slot++;
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_SETTINGS, "Delete settings data", slot_y(slot));
+        slot++;
+        if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
+        slot++;
 
         if (status_active) {
             if (slot_visible(slot)) {

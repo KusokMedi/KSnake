@@ -143,6 +143,33 @@ STATE_HOOK = """        {
                     """ + SCREENS["update_check"] + """
                 } else if (std::string(forced) == "update_fail") {
                     """ + SCREENS["update_fail"] + """
+                } else if (std::string(forced) == "settings_import_confirm") {
+                    screen_state.screen = Screen::Settings;
+                    screen_state.settings_tab = SETTINGS_TAB_DATA;
+                    screen_state.settings_import_confirm_popup = true;
+                    screen_state.settings_import_path = "/home/user/.local/share/KSnake/KSnake/KSnake-data-2026-01-02_03-04-05.json";
+                } else if (std::string(forced) == "settings_delete_confirm") {
+                    screen_state.screen = Screen::Settings;
+                    screen_state.settings_tab = SETTINGS_TAB_DATA;
+                    screen_state.settings_action_confirm_popup = true;
+                    screen_state.settings_action_confirm_kind = 3;
+                } else if (std::string(forced) == "settings_export_popup") {
+                    screen_state.screen = Screen::Settings;
+                    screen_state.settings_tab = SETTINGS_TAB_DATA;
+                    screen_state.settings_export_popup = true;
+                    screen_state.settings_export_path = "/home/user/.local/share/KSnake/KSnake/KSnake-data-2026-01-02_03-04-05.json";
+                } else if (std::string(forced) == "settings_import_popup") {
+                    screen_state.screen = Screen::Settings;
+                    screen_state.settings_tab = SETTINGS_TAB_DATA;
+                    screen_state.settings_import_popup = true;
+                    screen_state.settings_import_path = "/home/user/.local/share/KSnake/KSnake/KSnake-data-2026-01-02_03-04-05.json";
+                } else if (std::string(forced) == "settings_info") {
+                    screen_state.screen = Screen::Settings;
+                    screen_state.settings_tab = SETTINGS_TAB_DATA;
+                    screen_state.settings_info_popup = true;
+                    screen_state.settings_info_title = "Export successful";
+                    screen_state.settings_info_message = "Saved to:\\n/home/user/.local/share/KSnake/KSnake/KSnake-data.json";
+                    screen_state.settings_info_is_error = false;
                 } else {
                     fprintf(stderr, "unknown KS_SCREEN=%s\\n", forced);
                 }

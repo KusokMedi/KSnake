@@ -138,10 +138,11 @@ struct ScreenState {
     int settings_import_confirm_hover = -1; // 0=no, 1=yes
     SDL_Rect settings_import_confirm_yes = {0, 0, 0, 0};
     SDL_Rect settings_import_confirm_no = {0, 0, 0, 0};
-    bool settings_delete_all_confirm_popup = false;
-    int settings_delete_all_confirm_hover = -1; // 0=no, 1=yes
-    SDL_Rect settings_delete_all_confirm_yes = {0, 0, 0, 0};
-    SDL_Rect settings_delete_all_confirm_no = {0, 0, 0, 0};
+    bool settings_action_confirm_popup = false;
+    int settings_action_confirm_kind = 0; // 1=delete scores, 2=reset settings, 3=delete all
+    int settings_action_confirm_hover = -1; // 0=no, 1=yes
+    SDL_Rect settings_action_confirm_yes = {0, 0, 0, 0};
+    SDL_Rect settings_action_confirm_no = {0, 0, 0, 0};
     bool settings_info_popup = false;
     std::string settings_info_title;
     std::string settings_info_message;
