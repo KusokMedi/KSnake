@@ -233,7 +233,7 @@ void Audio::play(SoundId id, bool replace_same, float pitch_mul, float gain_mul,
         return;
     }
     if (!force && !ui_sounds_enabled_ &&
-        (id == SoundId::Hover || id == SoundId::Click || id == SoundId::Release)) {
+        (id == SoundId::Click || id == SoundId::Release)) {
         return;
     }
 
