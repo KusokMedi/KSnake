@@ -932,7 +932,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     };
     int avail_rows_h = (ph - 2 * pad) - fixed_h();
     int row_h = (base_rows > 0) ? (avail_rows_h / base_rows) : ui.px(46);
-    row_h = std::clamp(row_h, ui.px(34), ui.px(56));
+    row_h = std::max(ui.px(34), row_h);
 
     // Если не влезает (маленькое окно) — ужимаем зазоры/элементы.
     auto content_height = [&]() {
@@ -962,7 +962,7 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     avail_rows_h = (ph - 2 * pad) - fixed_h();
     if (base_rows > 0) {
         const int fit_row_h = avail_rows_h / base_rows;
-        row_h = std::clamp(fit_row_h, ui.px(28), ui.px(64));
+        row_h = std::clamp(fit_row_h, ui.px(28), ui.px(72));
     }
     int content_h = content_height();
     (void)content_h;
@@ -1276,9 +1276,9 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         }
     }
 
-    const int bw = std::max(1, std::min(ui.px(220), row_w));
+    const int bw = row_w;
     const int back_y = panel_top + ph - pad - back_h;
-    const SDL_Rect back{cx - bw / 2, back_y, bw, back_h};
+    const SDL_Rect back{row_x, back_y, bw, back_h};
     st.settings_rects[SETTING_BACK] = back;
     st.settings_tracks[SETTING_BACK] = back;
     const bool bhover = st.settings_hover == SETTING_BACK;
