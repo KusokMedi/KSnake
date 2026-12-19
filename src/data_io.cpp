@@ -33,7 +33,9 @@ bool export_game_data(const std::string& export_path, const Settings& settings, 
         {"fps_limit", settings.fps_limit},
     };
     j["best_score"] = best_score > 0 ? best_score : 0;
-    return write_text_file(export_path, j.dump(2) + "\n");
+    const std::string plain = j.dump(2) + "\n";
+    // Экспорт шифруется тем же blob-форматом, что и данные в папке игры.
+    return write_text_file(export_path, encode_blob(plain, "export"));
 }
 
 bool import_game_data(const std::string& export_path, const std::string& legacy_export_path,
@@ -105,12 +107,19 @@ std::vector<std::string> build_data_view_lines(const std::string& pref_dir,
         auto push_json_block = [&](const std::string& indent, const std::string& key,
                                    const std::string& raw, bool trailing_comma) {
             code.push_back(indent + "\"" + key + "\":");
-            std::string pretty = raw;
+            std::string source = raw;
+            {
+                std::string plain;
+                for (const char* ctx : {"export", "settings", "scores", "update"}) {
+                    if (decode_blob(raw, ctx, plain)) { source = plain; break; }
+                }
+            }
+            std::string pretty = source;
             try {
-                pretty = nlohmann::json::parse(raw).dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
+                pretty = nlohmann::json::parse(source).dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
             } catch (...) {
                 // Не JSON — показываем как обычный текст построчно.
-                std::string normalized = raw;
+                std::string normalized = source;
                 if (!normalized.empty() && normalized.back() == '\n') normalized.pop_back();
                 if (!normalized.empty() && normalized.back() == '\r') normalized.pop_back();
                 size_t start = 0;
@@ -212,14 +221,21 @@ std::vector<std::string> build_data_view_lines(const std::string& pref_dir,
                 const bool ok = read_text_file(export_path, content);
                 if (!ok) content = "<missing/unreadable>";
                 {
-                    std::string safe;
-                    safe.reserve(content.size());
-                    for (unsigned char c : content) {
-                        if (c == '\0') { safe += "\\0"; continue; }
-                        if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
-                        else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
+                    std::string decoded;
+                    bool decoded_ok = false;
+                    for (const char* ctx : {"export", "settings", "scores", "update"}) {
+                        if (decode_blob(content, ctx, decoded)) { content = decoded; decoded_ok = true; break; }
                     }
-                    content = safe;
+                    if (!decoded_ok) {
+                        std::string safe;
+                        safe.reserve(content.size());
+                        for (unsigned char c : content) {
+                            if (c == '\0') { safe += "\\0"; continue; }
+                            if (c == '\n' || c == '\t' || c == '\r' || (c >= 32 && c != 127)) safe.push_back(static_cast<char>(c));
+                            else { char buf[8]; std::snprintf(buf, sizeof(buf), "\\x%02X", c); safe += buf; }
+                        }
+                        content = safe;
+                    }
                 }
                 push_json_block("    ", "content", content, false);
             } else {

@@ -66,15 +66,20 @@ void test_export_import() {
     check(export_game_data(path, s, 77), "export writes file");
     std::string body;
     check(read_text_file(path, body), "exported file is readable");
-    check(body.find("\"type\": \"ksnake-export\"") != std::string::npos,
+    // Экспорт должен быть зашифрован (не plain JSON).
+    check(body.find("\"type\": \"ksnake-export\"") == std::string::npos,
+          "export is not plain JSON");
+    std::string decoded;
+    check(decode_blob(body, "export", decoded), "export is encrypted blob");
+    check(decoded.find("\"type\": \"ksnake-export\"") != std::string::npos,
           "export contains type");
-    check(body.find("\"show_fps\": true") != std::string::npos,
+    check(decoded.find("\"show_fps\": true") != std::string::npos,
           "export contains show_fps");
-    check(body.find("\"hide_cursor\": false") != std::string::npos,
+    check(decoded.find("\"hide_cursor\": false") != std::string::npos,
           "export contains hide_cursor");
-    check(body.find("\"skin\": \"ocean\"") != std::string::npos,
+    check(decoded.find("\"skin\": \"ocean\"") != std::string::npos,
           "export contains skin");
-    check(body.find("\"click_sounds\": false") != std::string::npos,
+    check(decoded.find("\"click_sounds\": false") != std::string::npos,
           "export contains click_sounds");
 
     Settings got;
@@ -85,6 +90,14 @@ void test_export_import() {
               got.skin == "ocean" && !got.vsync && got.fps_unlock && got.fps_limit == 144 &&
               score == 77,
           "import preserves settings and score");
+
+    // Старый plain JSON экспорт тоже должен импортироваться.
+    const std::string plain_path = dir + "/plain.json";
+    check(write_text_file(plain_path, decoded), "write plain json export");
+    Settings got2;
+    int score2 = 0;
+    check(import_game_data(plain_path, missing, got2, score2), "import reads plain json export");
+    check(got2.skin == "ocean" && score2 == 77, "plain json import preserves data");
 
     const std::string legacy = dir + "/legacy.json";
     check(write_text_file(legacy, "not json"), "write invalid legacy file");

@@ -622,7 +622,8 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
         ui.render_text(ui.gameover(), title, cx, y + title_h / 2, tr, tg, tb);
         y += title_h + gap;
         for (const std::string& line : lines) {
-            ui.render_text(ui.small(), line.c_str(), cx, y + line_h / 2, 220, 220, 220);
+            const std::string shown = ui.ellipsize(ui.small(), line, row_w);
+            ui.render_text(ui.small(), shown.c_str(), cx, y + line_h / 2, 220, 220, 220);
             y += line_h + ui.px(4);
         }
         const int by = panel_y + ph - pad - btn_h;
@@ -1223,16 +1224,21 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             if (slot_visible(slot)) draw_gray(SETTING_DATA_DELETE_ALL, "Delete all data", slot_y(slot));
             slot++;
         } else {
-            const char* msg = "Delete score data? This cannot be undone.";
+            std::string msg = "Delete score data? This cannot be undone.";
             if (st.settings_confirm_action == 2)
                 msg = "Delete settings data and return to menu?";
             else if (st.settings_confirm_action == 3)
                 msg = "Delete ALL data and return to menu?";
-            else if (st.settings_confirm_action == 4)
-                msg = "Import data from export file and replace current data?";
+            else if (st.settings_confirm_action == 4) {
+                const std::string name = st.settings_import_path.empty()
+                                             ? std::string("selected file")
+                                             : st.settings_import_path;
+                msg = "Are you sure? Import will replace current data: " + name;
+            }
             if (slot_visible(slot)) {
                 const int yy = slot_y(slot);
-                ui.render_text(ui.small(), msg, row_x + row_w / 2, yy + row_h / 2, 255, 200, 120);
+                const std::string shown = ui.ellipsize(ui.small(), msg, row_w - ui.px(12));
+                ui.render_text(ui.small(), shown.c_str(), row_x + row_w / 2, yy + row_h / 2, 255, 200, 120);
             }
             slot++;
             if (slot_visible(slot)) {
