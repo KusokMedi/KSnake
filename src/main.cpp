@@ -834,6 +834,7 @@ int run(int argc, char* argv[]) {
             screen_state.settings_hover = -1;
             screen_state.settings_drag = -1;
             screen_state.settings_scroll = 0;
+            screen_state.settings_panel_scroll = 0;
             screen_state.settings_confirm_action = 0;
         } else if (index == MENU_CREDITS) {
             screen_state.screen = Screen::Credits;
@@ -1174,6 +1175,7 @@ int run(int argc, char* argv[]) {
                             screen_state.settings_tab = tab;
                             screen_state.settings_drag = -1;
                             screen_state.settings_scroll = 0;
+                            screen_state.settings_panel_scroll = 0;
                             screen_state.settings_confirm_action = 0;
                             screen_state.settings_data_popup = false;
                             audio.play(SoundId::Click);
@@ -1392,7 +1394,7 @@ int run(int argc, char* argv[]) {
                                item == SETTING_FPS_UNLOCK) {
                         toggle_setting(item);
                     } else {
-                        screen_state.settings_scroll = std::max(0, screen_state.settings_scroll - dir);
+                        screen_state.settings_panel_scroll = std::max(0, screen_state.settings_panel_scroll - dir * 32);
                     }
                 }
             } else if (event.type == SDL_KEYDOWN) {

@@ -938,35 +938,26 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     int row_h = (base_rows > 0) ? (avail_rows_h / base_rows) : ui.px(46);
     row_h = std::max(ui.px(34), row_h);
 
-    // Если не влезает (маленькое окно) — ужимаем зазоры/элементы.
     auto content_height = [&]() {
         return title_h + title_gap + tab_h + tab_gap +
                base_rows * row_h + std::max(0, base_rows - 1) * row_gap +
                back_gap + back_h;
     };
     int avail_content = ph - 2 * pad;
+    // Не сжимаем отступы/кнопки: если не влезает — будет скролл области контента.
     if (avail_content > 0 && content_height() > avail_content) {
+        // Минимально ужимаем только внешние gaps, но не размеры кнопок/строк.
         int deficit = content_height() - avail_content;
         auto shrink = [&](int& v, int min_v) {
             const int take = std::min(deficit, std::max(0, v - min_v));
             v -= take;
             deficit -= take;
         };
-        shrink(title_gap, ui.px(4));
-        shrink(tab_gap, ui.px(4));
-        shrink(row_gap, ui.px(2));
-        shrink(back_gap, ui.px(6));
-        shrink(tab_h, ui.px(28));
-        shrink(back_h, ui.px(30));
-        shrink(row_h, ui.px(28));
-        shrink(pad, ui.px(10));
-        avail_content = ph - 2 * pad;
-    }
-    // Финальная подгонка row_h под фактическое место (убирает "воздух").
-    avail_rows_h = (ph - 2 * pad) - fixed_h();
-    if (base_rows > 0) {
-        const int fit_row_h = avail_rows_h / base_rows;
-        row_h = std::clamp(fit_row_h, ui.px(28), ui.px(72));
+        shrink(back_gap, ui.px(8));
+        shrink(title_gap, ui.px(8));
+        shrink(tab_gap, ui.px(8));
+        shrink(row_gap, ui.px(6));
+        // row_h/tab_h/back_h/pad не трогаем (размеры как в полном окне).
     }
     int content_h = content_height();
     (void)content_h;
@@ -1019,6 +1010,20 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
     const char* tooltip = nullptr;
     SDL_Rect tooltip_anchor{0, 0, 0, 0};
 
+    const int back_y_pos = panel_top + ph - pad - back_h;
+    const int content_top = y;
+    const int content_bottom_limit = back_y_pos - ui.px(6);
+
+    if (st.settings_tab != SETTINGS_TAB_DATA) {
+        const int rows_total_h = visible_rows * row_h + std::max(0, visible_rows - 1) * row_gap;
+        const int view_h = std::max(1, content_bottom_limit - content_top);
+        const int max_panel_scroll = std::max(0, rows_total_h - view_h);
+        if (st.settings_panel_scroll > max_panel_scroll) st.settings_panel_scroll = max_panel_scroll;
+        if (st.settings_panel_scroll < 0) st.settings_panel_scroll = 0;
+    } else {
+        st.settings_panel_scroll = 0;
+    }
+
     if (st.settings_tab == SETTINGS_TAB_DATA) {
         auto draw_gray = [&](int id, const char* label, int by) {
             SDL_Rect r{row_x, by, row_w, row_h};
@@ -1038,10 +1043,6 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
             ui.render_text(ui.button(), label, r.x + r.w / 2, r.y + r.h / 2,
                            hover ? 255 : 231, hover ? 120 : 90, hover ? 120 : 90);
         };
-
-        const int back_y_pos = panel_top + ph - pad - back_h;
-        const int content_top = y;
-        const int content_bottom_limit = back_y_pos - ui.px(6);
         const int total_slots = 3 + ((st.settings_confirm_action == 0) ? 3 : 2) + 1; // status slot
         const int min_slot_h = ui.px(34) + row_gap;
         int visible_slots = std::max(1, (content_bottom_limit - content_top + row_gap) / std::max(1, min_slot_h));
@@ -1193,7 +1194,16 @@ void draw_settings(Ui& ui, ScreenState& st, const ScreenFrame& f) {
 
         for (int i = 0; i < row_count; ++i) {
             const RowDef& def = rows[i];
-            const SDL_Rect row{row_x, y, row_w, row_h};
+            const int draw_y = y - st.settings_panel_scroll;
+            const SDL_Rect row{row_x, draw_y, row_w, row_h};
+            const bool visible = (draw_y + row_h > content_top && draw_y < content_bottom_limit);
+            if (!visible) {
+                st.settings_rects[def.id] = {0,0,0,0};
+                st.settings_tracks[def.id] = {0,0,0,0};
+                st.settings_help_rects[def.id] = {0,0,0,0};
+                y += row_h + row_gap;
+                continue;
+            }
             st.settings_rects[def.id] = row;
             const bool hover = st.settings_hover == def.id;
             const bool dimmed = settings_item_dimmed(s, def.id);
