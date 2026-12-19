@@ -1167,14 +1167,17 @@ int run(int argc, char* argv[]) {
                 } else if (screen_state.screen == Screen::Skins) {
                     screen_state.skins_bar_drag = false;
                     if (screen_state.skins_drag && (event.motion.state & SDL_BUTTON_LMASK)) {
-                        const int dy = screen_state.skins_drag_start_y - event.motion.y;
-                        if (std::abs(dy) > ui.px(6)) screen_state.skins_drag_moved = true;
-                        // Низкая чувствительность: тянуть можно частично, snap будет на отпускании.
-                        const float sensitivity = 1.0f / static_cast<float>(std::max(1, ui.px(180)));
-                        const float target = static_cast<float>(screen_state.skins_drag_start_index) +
-                                             static_cast<float>(dy) * sensitivity;
-                        screen_state.skins_anim_index =
-                            std::clamp(target, 0.0f, static_cast<float>(SKIN_COUNT - 1));
+                        const int dy = event.motion.y - screen_state.skins_drag_start_y;
+                        if (std::abs(dy) > ui.px(8)) screen_state.skins_drag_moved = true;
+                        // Следует за пальцем/мышью: смещение в пикселях -> смещение фокуса.
+                        const float step_px = static_cast<float>(std::max(1, ui.px(140)));
+                        float target = screen_state.skins_drag_start_focus -
+                                       static_cast<float>(dy) / step_px;
+                        // Лёгкое сопротивление на краях, чтобы не упираться в стену.
+                        const float max_index = static_cast<float>(SKIN_COUNT - 1);
+                        if (target < 0.0f) target *= 0.35f;
+                        if (target > max_index) target = max_index + (target - max_index) * 0.35f;
+                        screen_state.skins_anim_index = std::clamp(target, -0.25f, max_index + 0.25f);
                         screen_state.skins_anim_valid = true;
                     } else {
                         screen_state.skins_drag = false;
@@ -1336,6 +1339,7 @@ int run(int argc, char* argv[]) {
                         screen_state.skins_drag_start_y = event.button.y;
                         screen_state.skins_drag_start_index = std::clamp(
                             static_cast<int>(std::lround(screen_state.skins_anim_index)), 0, SKIN_COUNT - 1);
+                        screen_state.skins_drag_start_focus = screen_state.skins_anim_index;
                         screen_state.skins_press_index = item;
                     } else if (item == SKINS_ITEM_UP) {
                         apply_skin_index(current_skin_index() - 1);

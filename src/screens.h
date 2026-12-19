@@ -170,6 +170,7 @@ struct ScreenState {
     bool skins_drag_moved = false;
     int skins_drag_start_y = 0;
     int skins_drag_start_index = 0;
+    float skins_drag_start_focus = 0.0f;
     int skins_press_index = -1;
     bool ui_mouse_captured = false;
 };
